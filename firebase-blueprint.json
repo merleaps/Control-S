@@ -1,646 +1,195 @@
 {
   "entities": {
-    "UserProfile": {
-      "title": "UserProfile",
-      "description": "Public trader profile with no PII, displaying name, city, state, bio, and completed swap count.",
+    "DailyExpense": {
+      "title": "DailyExpense",
+      "description": "Gasto rotineiro da aba Dia a Dia (café, doce, passagem de ônibus, etc.), registrado por texto ou voz.",
       "type": "object",
       "properties": {
-        "displayName": {
-          "type": "string",
-          "minLength": 2,
-          "maxLength": 80,
-          "description": "Public display name of the trader."
-        },
-        "city": {
-          "type": "string",
-          "minLength": 2,
-          "maxLength": 60,
-          "description": "City where the trader prefers to exchange items."
-        },
-        "state": {
-          "type": "string",
-          "minLength": 2,
-          "maxLength": 2,
-          "pattern": "^[A-Z]{2}$",
-          "description": "Two-letter Brazilian state abbreviation (UF)."
-        },
-        "bio": {
-          "type": "string",
-          "minLength": 0,
-          "maxLength": 300,
-          "description": "Short description of what kinds of used gear the trader collects or swaps."
-        },
-        "interest": {
-          "type": "string",
-          "minLength": 0,
-          "maxLength": 240,
-          "description": "Items or categories the user is interested in trading."
-        },
-        "tradePreference": {
-          "type": "string",
-          "enum": [
-            "trocas",
-            "trocas_dinheiro"
-          ],
-          "description": "Whether the user prefers direct swaps only or swaps plus cash difference."
-        },
-        "tradesCompleted": {
-          "type": "number",
-          "description": "Count of completed swaps."
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Server timestamp of profile creation."
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Server timestamp of last profile update."
-        }
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "description": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "amount": { "type": "number" },
+        "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "inputMethod": { "type": "string", "enum": ["texto", "voz"] },
+        "transcript": { "type": "string", "maxLength": 400 },
+        "notes": { "type": "string", "maxLength": 240 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": [
-        "displayName",
-        "city",
-        "state",
-        "bio",
-        "tradesCompleted",
-        "createdAt",
-        "updatedAt"
-      ]
+      "required": ["ownerId", "description", "amount", "date", "inputMethod", "createdAt", "updatedAt"]
     },
-    "PrivateContact": {
-      "title": "PrivateContact",
-      "description": "Owner-only isolated contact preferences containing PII.",
+    "MonthlyBill": {
+      "title": "MonthlyBill",
+      "description": "Conta mensal cadastrada na aba Contas do Mês com classificação por cor de prioridade.",
       "type": "object",
       "properties": {
-        "email": {
-          "type": "string",
-          "format": "email",
-          "minLength": 3,
-          "maxLength": 120,
-          "description": "Private email address."
-        },
-        "whatsapp": {
-          "type": "string",
-          "minLength": 0,
-          "maxLength": 24,
-          "description": "Optional private mobile or WhatsApp contact."
-        },
-        "cep": {
-          "type": "string",
-          "minLength": 0,
-          "maxLength": 12,
-          "description": "Brazilian postal code (CEP), owner-only PII."
-        },
-        "preferredNeighborhood": {
-          "type": "string",
-          "minLength": 0,
-          "maxLength": 80,
-          "description": "Preferred neighborhood or safe public spot for swaps."
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Server timestamp of last contact update."
-        }
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "amount": { "type": "number" },
+        "priority": { "type": "string", "enum": ["vermelho", "amarelo", "azul", "verde"] },
+        "dueDay": { "type": "integer" },
+        "paid": { "type": "boolean" },
+        "monthKey": { "type": "string", "pattern": "^\\d{4}-\\d{2}$" },
+        "notes": { "type": "string", "maxLength": 240 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": [
-        "email",
-        "whatsapp",
-        "preferredNeighborhood",
-        "updatedAt"
-      ]
+      "required": ["ownerId", "name", "amount", "priority", "dueDay", "paid", "monthKey", "createdAt", "updatedAt"]
     },
-    "TradeItem": {
-      "title": "TradeItem",
-      "description": "A used object or piece of equipment listed strictly for trade (no cash sale).",
+    "DespesaCatalogItem": {
+      "title": "DespesaCatalogItem",
+      "description": "Item pré-cadastrado na aba Despesa com classificação por cor (Vermelho-Refeição, Amarelo-Lanche, Azul-Limpeza, Azul Claro-Higiene Pessoal, Marrom-Condimentos, Verde-Opcional).",
       "type": "object",
       "properties": {
-        "ownerId": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$",
-          "description": "UID of the trader who owns this used item."
-        },
-        "ownerName": {
-          "type": "string",
-          "minLength": 2,
-          "maxLength": 80,
-          "description": "Public display name of the item owner."
-        },
-        "title": {
-          "type": "string",
-          "minLength": 3,
-          "maxLength": 100,
-          "description": "Clear title of the used object or equipment."
-        },
-        "description": {
-          "type": "string",
-          "minLength": 10,
-          "maxLength": 1000,
-          "description": "Honest description of history, specs, accessories, and wear."
-        },
-        "category": {
-          "type": "string",
-          "enum": [
-            "ferramentas",
-            "eletronicos",
-            "informatica",
-            "instrumentos",
-            "esportes",
-            "casa",
-            "colecionaveis",
-            "audio",
-            "fotografia"
-          ],
-          "description": "Category of the used item."
-        },
-        "condition": {
-          "type": "string",
-          "enum": [
-            "novo",
-            "seminovo",
-            "bom_estado",
-            "marcas_de_uso",
-            "para_restauro"
-          ],
-          "description": "Physical condition of the item."
-        },
-        "wantedInTrade": {
-          "type": "string",
-          "minLength": 3,
-          "maxLength": 240,
-          "description": "Objects or equipment the owner accepts in exchange."
-        },
-        "wantedCategories": {
-          "type": "array",
-          "description": "Up to 4 preferred trade categories."
-        },
-        "city": {
-          "type": "string",
-          "minLength": 2,
-          "maxLength": 60,
-          "description": "City where the item is located."
-        },
-        "state": {
-          "type": "string",
-          "minLength": 2,
-          "maxLength": 2,
-          "pattern": "^[A-Z]{2}$",
-          "description": "Two-letter Brazilian state abbreviation (UF)."
-        },
-        "imageUrl": {
-          "type": "string",
-          "minLength": 0,
-          "maxLength": 180000,
-          "description": "Optional compressed gallery photo data URL or local asset path."
-        },
-        "deliveryMode": {
-          "type": "string",
-          "enum": [
-            "uber_entrega",
-            "trem",
-            "metro",
-            "local",
-            "ponto_referencia",
-            "presencial",
-            "envio",
-            "ambos"
-          ],
-          "description": "Preferred negotiation/exchange method for the swap."
-        },
-        "estimatedValue": {
-          "type": "number",
-          "description": "Estimated reference value in BRL to guide fair swaps (no cash sale)."
-        },
-        "status": {
-          "type": "string",
-          "enum": [
-            "disponivel",
-            "em_negociacao",
-            "trocado"
-          ],
-          "description": "Current swap availability status. 'trocado' is terminal."
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Server timestamp of item publication."
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Server timestamp of last item update."
-        }
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "colorCategory": { "type": "string", "pattern": "^[a-z0-9_]{2,32}$" },
+        "defaultAmount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": [
-        "ownerId",
-        "ownerName",
-        "title",
-        "description",
-        "category",
-        "condition",
-        "wantedInTrade",
-        "wantedCategories",
-        "city",
-        "state",
-        "imageUrl",
-        "deliveryMode",
-        "status",
-        "createdAt",
-        "updatedAt"
-      ]
+      "required": ["ownerId", "name", "colorCategory", "createdAt", "updatedAt"]
     },
-    "TradeProposal": {
-      "title": "TradeProposal",
-      "description": "A barter proposal offering a used item in exchange for another listed item.",
+    "DespesaEntry": {
+      "title": "DespesaEntry",
+      "description": "Registro de compra/consumo na aba Despesa vinculado a uma cor e opcionalmente a um item pré-cadastrado.",
       "type": "object",
       "properties": {
-        "proposerId": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$",
-          "description": "UID of the user proposing the trade."
-        },
-        "proposerName": {
-          "type": "string",
-          "minLength": 2,
-          "maxLength": 80,
-          "description": "Public display name of the proposer."
-        },
-        "targetItemId": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$",
-          "description": "ID of the desired item."
-        },
-        "targetItemTitle": {
-          "type": "string",
-          "minLength": 3,
-          "maxLength": 100,
-          "description": "Snapshot title of the desired item."
-        },
-        "targetOwnerId": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$",
-          "description": "UID of the desired item owner."
-        },
-        "targetOwnerName": {
-          "type": "string",
-          "minLength": 2,
-          "maxLength": 80,
-          "description": "Display name of the desired item owner."
-        },
-        "offeredItemId": {
-          "type": "string",
-          "minLength": 0,
-          "maxLength": 128,
-          "description": "Optional ID of an existing item owned by proposer."
-        },
-        "offeredItemTitle": {
-          "type": "string",
-          "minLength": 3,
-          "maxLength": 100,
-          "description": "Title of the used item offered in trade."
-        },
-        "offeredItemCondition": {
-          "type": "string",
-          "enum": [
-            "novo",
-            "seminovo",
-            "bom_estado",
-            "marcas_de_uso",
-            "para_restauro"
-          ],
-          "description": "Condition of the offered item."
-        },
-        "message": {
-          "type": "string",
-          "minLength": 5,
-          "maxLength": 500,
-          "description": "Message describing the offered item and swap terms."
-        },
-        "meetupPreference": {
-          "type": "string",
-          "minLength": 2,
-          "maxLength": 120,
-          "description": "Preferred place or method for exchanging the items."
-        },
-        "status": {
-          "type": "string",
-          "enum": [
-            "pendente",
-            "aceita",
-            "recusada",
-            "cancelada"
-          ],
-          "description": "Current status of the trade proposal. Non-pendente states are terminal."
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Server timestamp of proposal creation."
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Server timestamp of last status update."
-        }
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "catalogItemId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "colorCategory": { "type": "string", "pattern": "^[a-z0-9_]{2,32}$" },
+        "amount": { "type": "number" },
+        "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "inputMethod": { "type": "string", "enum": ["texto", "voz"] },
+        "transcript": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": [
-        "proposerId",
-        "proposerName",
-        "targetItemId",
-        "targetItemTitle",
-        "targetOwnerId",
-        "targetOwnerName",
-        "offeredItemId",
-        "offeredItemTitle",
-        "offeredItemCondition",
-        "message",
-        "meetupPreference",
-        "status",
-        "createdAt",
-        "updatedAt"
-      ]
+      "required": ["ownerId", "catalogItemId", "name", "colorCategory", "amount", "date", "inputMethod", "createdAt", "updatedAt"]
     },
-    "ProposalMessage": {
-      "title": "ProposalMessage",
-      "description": "A negotiation message inside an active trade proposal.",
+    "InternetCompany": {
+      "title": "InternetCompany",
+      "description": "Empresa/loja online pré-cadastrada na aba Internet (Shopee, Mercado Livre, etc.).",
       "type": "object",
       "properties": {
-        "senderId": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$",
-          "description": "UID of the participant sending the message."
-        },
-        "senderName": {
-          "type": "string",
-          "minLength": 2,
-          "maxLength": 80,
-          "description": "Display name of the sender."
-        },
-        "text": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 400,
-          "description": "Message body."
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Server timestamp of message creation."
-        }
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "website": { "type": "string", "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": [
-        "senderId",
-        "senderName",
-        "text",
-        "createdAt"
-      ]
+      "required": ["ownerId", "name", "createdAt", "updatedAt"]
     },
-    "AdminRole": {
-      "title": "AdminRole",
-      "description": "Read-only admin role marker document used for RBAC verification.",
+    "InternetPurchase": {
+      "title": "InternetPurchase",
+      "description": "Compra online registrada na aba Internet vinculada a uma empresa pré-cadastrada.",
       "type": "object",
       "properties": {
-        "email": {
-          "type": "string",
-          "format": "email",
-          "maxLength": 120,
-          "description": "Verified administrator email."
-        },
-        "displayName": {
-          "type": "string",
-          "maxLength": 80,
-          "description": "Administrator display name."
-        }
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "companyId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "companyName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "itemName": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "amount": { "type": "number" },
+        "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "installments": { "type": "integer" },
+        "notes": { "type": "string", "maxLength": 240 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": [
-        "email",
-        "displayName"
-      ]
+      "required": ["ownerId", "companyId", "companyName", "itemName", "amount", "date", "installments", "createdAt", "updatedAt"]
     },
-    "SiteConfig": {
-      "title": "SiteConfig",
-      "description": "Persistent site-wide interface customization managed exclusively by the administrator.",
+    "UnplannedExpense": {
+      "title": "UnplannedExpense",
+      "description": "Gasto repentino registrado na aba Imprevistos.",
       "type": "object",
       "properties": {
-        "primaryColor": {
-          "type": "string",
-          "pattern": "^#[0-9a-fA-F]{6}$",
-          "minLength": 7,
-          "maxLength": 7
-        },
-        "accentColor": {
-          "type": "string",
-          "pattern": "^#[0-9a-fA-F]{6}$",
-          "minLength": 7,
-          "maxLength": 7
-        },
-        "canvasColor": {
-          "type": "string",
-          "pattern": "^#[0-9a-fA-F]{6}$",
-          "minLength": 7,
-          "maxLength": 7
-        },
-        "surfaceColor": {
-          "type": "string",
-          "pattern": "^#[0-9a-fA-F]{6}$",
-          "minLength": 7,
-          "maxLength": 7
-        },
-        "announcementEnabled": {
-          "type": "boolean"
-        },
-        "announcementText": {
-          "type": "string",
-          "maxLength": 180
-        },
-        "navInicioLabel": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 30
-        },
-        "navComoFuncionaLabel": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 30
-        },
-        "navFeiraLabel": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 30
-        },
-        "publishButtonLabel": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 32
-        },
-        "logoSize": {
-          "type": "string",
-          "enum": [
-            "compact",
-            "default",
-            "large"
-          ]
-        },
-        "showHero": {
-          "type": "boolean"
-        },
-        "heroImageSide": {
-          "type": "string",
-          "enum": [
-            "right",
-            "left"
-          ]
-        },
-        "heroEyebrow": {
-          "type": "string",
-          "maxLength": 120
-        },
-        "heroTitle": {
-          "type": "string",
-          "minLength": 3,
-          "maxLength": 140
-        },
-        "heroSubtitle": {
-          "type": "string",
-          "maxLength": 360
-        },
-        "heroCtaLabel": {
-          "type": "string",
-          "minLength": 2,
-          "maxLength": 48
-        },
-        "catalogTitle": {
-          "type": "string",
-          "minLength": 2,
-          "maxLength": 100
-        },
-        "catalogSubtitle": {
-          "type": "string",
-          "maxLength": 220
-        },
-        "howItWorksObjective": {
-          "type": "string",
-          "maxLength": 320
-        },
-        "rule1": {
-          "type": "string",
-          "maxLength": 260
-        },
-        "rule2": {
-          "type": "string",
-          "maxLength": 260
-        },
-        "rule3": {
-          "type": "string",
-          "maxLength": 260
-        },
-        "rule4": {
-          "type": "string",
-          "maxLength": 260
-        },
-        "rule5": {
-          "type": "string",
-          "maxLength": 260
-        },
-        "footerTagline": {
-          "type": "string",
-          "maxLength": 160
-        },
-        "updatedBy": {
-          "type": "string",
-          "maxLength": 120
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time"
-        }
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "description": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "amount": { "type": "number" },
+        "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "reason": { "type": "string", "maxLength": 240 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": [
-        "primaryColor",
-        "accentColor",
-        "canvasColor",
-        "surfaceColor",
-        "announcementEnabled",
-        "announcementText",
-        "navInicioLabel",
-        "navComoFuncionaLabel",
-        "navFeiraLabel",
-        "publishButtonLabel",
-        "logoSize",
-        "showHero",
-        "heroImageSide",
-        "heroEyebrow",
-        "heroTitle",
-        "heroSubtitle",
-        "heroCtaLabel",
-        "catalogTitle",
-        "catalogSubtitle",
-        "howItWorksObjective",
-        "rule1",
-        "rule2",
-        "rule3",
-        "rule4",
-        "rule5",
-        "footerTagline",
-        "updatedBy",
-        "updatedAt"
-      ]
+      "required": ["ownerId", "description", "amount", "date", "createdAt", "updatedAt"]
+    },
+    "MonthlyIncome": {
+      "title": "MonthlyIncome",
+      "description": "Cadastro mensal de salário bruto, ganhos extras e descontos da aba Ganhos.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "monthKey": { "type": "string", "pattern": "^\\d{4}-\\d{2}$" },
+        "grossSalary": { "type": "number" },
+        "deductions": { "type": "array" },
+        "extraIncomes": { "type": "array" },
+        "notes": { "type": "string", "maxLength": 240 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "monthKey", "grossSalary", "deductions", "extraIncomes", "createdAt", "updatedAt"]
+    },
+    "AppSettings": {
+      "title": "AppSettings",
+      "description": "Configurações visuais e opções personalizadas da aba Admin por usuário (tema Dark/Claro, cores, categorias e atalhos).",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "themeMode": { "type": "string", "enum": ["light", "dark"] },
+        "primaryColor": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+        "accentColor": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+        "lightCanvasColor": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+        "lightSurfaceColor": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+        "darkCanvasColor": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+        "darkSurfaceColor": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+        "subtitle": { "type": "string", "maxLength": 48 },
+        "logoSize": { "type": "string", "enum": ["compact", "default", "large"] },
+        "tabLabels": { "type": "object" },
+        "dailyQuickOptions": { "type": "array" },
+        "internetQuickStores": { "type": "array" },
+        "despesaCategories": { "type": "array" },
+        "showQuickShortcuts": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "themeMode", "primaryColor", "accentColor", "lightCanvasColor", "lightSurfaceColor", "darkCanvasColor", "darkSurfaceColor", "subtitle", "logoSize", "tabLabels", "dailyQuickOptions", "internetQuickStores", "despesaCategories", "showQuickShortcuts", "updatedAt"]
     }
   },
   "firestore": {
-    "/users/{userId}": {
-      "schema": {
-        "$ref": "#/entities/UserProfile"
-      },
-      "description": "Public trader profile documents containing no PII."
+    "/appSettings/{userId}": {
+      "schema": { "$ref": "#/entities/AppSettings" },
+      "description": "Personalização da interface e opções da aba Admin, privada por usuário."
     },
-    "/users/{userId}/private/{docId}": {
-      "schema": {
-        "$ref": "#/entities/PrivateContact"
-      },
-      "description": "Owner-only private contact information isolated from public profiles."
+    "/dailyExpenses/{expenseId}": {
+      "schema": { "$ref": "#/entities/DailyExpense" },
+      "description": "Gastos rotineiros do Dia a Dia privados por usuário."
     },
-    "/items/{itemId}": {
-      "schema": {
-        "$ref": "#/entities/TradeItem"
-      },
-      "description": "Used objects and equipment available strictly for trade."
+    "/monthlyBills/{billId}": {
+      "schema": { "$ref": "#/entities/MonthlyBill" },
+      "description": "Contas do Mês com nível de prioridade por cor, privadas por usuário."
     },
-    "/proposals/{proposalId}": {
-      "schema": {
-        "$ref": "#/entities/TradeProposal"
-      },
-      "description": "Barter proposals exchanged between two traders (readable by participants and verified admin)."
+    "/despesaCatalog/{itemId}": {
+      "schema": { "$ref": "#/entities/DespesaCatalogItem" },
+      "description": "Cadastro prévio de itens de Despesa classificados por cor, privado por usuário."
     },
-    "/proposals/{proposalId}/messages/{messageId}": {
-      "schema": {
-        "$ref": "#/entities/ProposalMessage"
-      },
-      "description": "Negotiation messages restricted to the two proposal participants and verified admin."
+    "/despesaEntries/{entryId}": {
+      "schema": { "$ref": "#/entities/DespesaEntry" },
+      "description": "Registros de Despesa por texto ou voz, privados por usuário."
     },
-    "/admins/{adminId}": {
-      "schema": {
-        "$ref": "#/entities/AdminRole"
-      },
-      "description": "Write-locked admin role marker documents."
+    "/internetCompanies/{companyId}": {
+      "schema": { "$ref": "#/entities/InternetCompany" },
+      "description": "Cadastro prévio de empresas de compras online (Shopee, Mercado Livre, etc.), privado por usuário."
     },
-    "/siteConfig/{configId}": {
-      "schema": {
-        "$ref": "#/entities/SiteConfig"
-      },
-      "description": "Publicly readable site interface configuration writable exclusively by the verified administrator."
+    "/internetPurchases/{purchaseId}": {
+      "schema": { "$ref": "#/entities/InternetPurchase" },
+      "description": "Compras na Internet vinculadas a empresas pré-cadastradas, privadas por usuário."
+    },
+    "/unplannedExpenses/{expenseId}": {
+      "schema": { "$ref": "#/entities/UnplannedExpense" },
+      "description": "Registros de gastos repentinos na aba Imprevistos, privados por usuário."
+    },
+    "/monthlyIncomes/{incomeId}": {
+      "schema": { "$ref": "#/entities/MonthlyIncome" },
+      "description": "Salário bruto, ganhos extras e descontos mensais da aba Ganhos, privados por usuário."
     }
   }
 }

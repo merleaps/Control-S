@@ -7,15 +7,20 @@
 
   --color-navy: #1A3147;
   --color-navy-dark: #122334;
-  --color-ochre: #D49545;
-  --color-rust: #C25B3A;
-  --color-rust-dark: #A64B2E;
   --color-canvas: #F7F8FA;
   --color-surface: #FFFFFF;
   --color-surface-muted: #EEF1F4;
   --color-ink: #142333;
   --color-ink-muted: #526273;
   --color-line: #DFE4EA;
+}
+
+:root {
+  --app-primary: #1A3147;
+  --app-primary-dark: #122334;
+  --app-accent: #D49B1A;
+  --app-canvas: #F7F8FA;
+  --app-surface: #FFFFFF;
 }
 
 @layer base {
@@ -29,6 +34,8 @@
   body {
     overflow-x: clip;
     -webkit-tap-highlight-color: transparent;
+    background-color: var(--app-canvas);
+    transition: background-color 0.2s ease, color 0.2s ease;
   }
 
   h1, h2, h3, .font-display {
@@ -41,7 +48,7 @@
   }
 
   button, a, input, select, textarea {
-    outline-color: var(--color-navy);
+    outline-color: var(--app-primary);
     touch-action: manipulation;
   }
 
@@ -62,12 +69,163 @@
   display: none;
 }
 
+.pt-safe {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
 .pb-safe {
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
-.souza-arrow-static {
+@media all and (display-mode: standalone) {
+  body {
+    overscroll-behavior-y: contain;
+  }
+}
+
+/* ============================================================================
+   DYNAMIC ADMIN THEME COLORS (LIGHT + DARK)
+   ============================================================================ */
+html[data-custom-theme="true"] .bg-\[\#1A3147\] {
+  background-color: var(--app-primary) !important;
+}
+html[data-custom-theme="true"] .hover\:bg-\[\#122334\]:hover {
+  background-color: var(--app-primary-dark) !important;
+}
+html[data-custom-theme="true"] .text-\[\#1A3147\] {
+  color: var(--app-primary) !important;
+}
+html[data-custom-theme="true"] .border-\[\#1A3147\] {
+  border-color: var(--app-primary) !important;
+}
+html[data-custom-theme="true"] .bg-\[\#F7F8FA\] {
+  background-color: var(--app-canvas) !important;
+}
+html[data-custom-theme="true"] .bg-white {
+  background-color: var(--app-surface) !important;
+}
+
+/* ============================================================================
+   DARK MODE THEME ENGINE (html[data-theme="dark"])
+   ============================================================================ */
+html[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+html[data-theme="dark"] body {
+  background-color: var(--app-canvas) !important;
+  color: #F1F5F9 !important;
+}
+
+html[data-theme="dark"] .bg-white\/95 {
+  background-color: color-mix(in srgb, var(--app-surface) 94%, transparent) !important;
+}
+
+html[data-theme="dark"] .bg-\[\#F8FAFC\],
+html[data-theme="dark"] .hover\:bg-\[\#F8FAFC\]:hover {
+  background-color: #1A2436 !important;
+}
+
+html[data-theme="dark"] .bg-\[\#EEF1F4\],
+html[data-theme="dark"] .hover\:bg-\[\#EEF1F4\]:hover {
+  background-color: #1E2A3F !important;
+}
+
+html[data-theme="dark"] .border-\[\#DFE4EA\],
+html[data-theme="dark"] .border-\[\#EEF1F4\],
+html[data-theme="dark"] .divide-\[\#EEF1F4\] > :not(:last-child) {
+  border-color: #263449 !important;
+}
+
+html[data-theme="dark"] .text-\[\#142333\],
+html[data-theme="dark"] .hover\:text-\[\#142333\]:hover {
+  color: #F1F5F9 !important;
+}
+
+html[data-theme="dark"] .text-\[\#526273\],
+html[data-theme="dark"] .text-\[\#64748B\] {
+  color: #94A3B8 !important;
+}
+
+html[data-theme="dark"] .text-\[\#1A3147\] {
+  color: #60A5FA !important;
+}
+
+html[data-theme="dark"] .text-red-700,
+html[data-theme="dark"] .text-red-600 {
+  color: #F87171 !important;
+}
+
+html[data-theme="dark"] .text-emerald-700 {
+  color: #34D399 !important;
+}
+
+html[data-theme="dark"] .border-red-200 {
+  border-color: rgba(248, 113, 113, 0.35) !important;
+}
+
+html[data-theme="dark"] .bg-red-50,
+html[data-theme="dark"] .hover\:bg-red-50:hover {
+  background-color: rgba(220, 38, 38, 0.16) !important;
+}
+
+html[data-theme="dark"] .bg-emerald-50 {
+  background-color: rgba(16, 185, 129, 0.14) !important;
+}
+
+html[data-theme="dark"] .border-emerald-200 {
+  border-color: rgba(52, 211, 153, 0.35) !important;
+}
+
+html[data-theme="dark"] .text-emerald-900,
+html[data-theme="dark"] .text-emerald-800 {
+  color: #A7F3D0 !important;
+}
+
+html[data-theme="dark"] input,
+html[data-theme="dark"] select,
+html[data-theme="dark"] textarea {
+  background-color: #0F1725 !important;
+  color: #F1F5F9 !important;
+  border-color: #2A3A52 !important;
+}
+
+html[data-theme="dark"] input::placeholder,
+html[data-theme="dark"] textarea::placeholder {
+  color: #64748B !important;
+}
+
+html[data-theme="dark"] .recharts-cartesian-grid line {
+  stroke: #243247 !important;
+}
+
+html[data-theme="dark"] .recharts-text,
+html[data-theme="dark"] .recharts-legend-item-text {
+  fill: #CBD5E1 !important;
+  color: #CBD5E1 !important;
+}
+
+html[data-theme="dark"] .recharts-default-tooltip {
+  background-color: #0F1725 !important;
+  border-color: #2A3A52 !important;
+  color: #F1F5F9 !important;
+}
+
+html[data-theme="dark"] .recharts-tooltip-label {
+  color: #F8FAFC !important;
+}
+
+/* Automatic logo swap: navy text in Light mode, metallic gold text in Dark mode */
+.controls-logo-dark {
   display: none;
+}
+
+html[data-theme="dark"] .controls-logo-light {
+  display: none;
+}
+
+html[data-theme="dark"] .controls-logo-dark {
+  display: block;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -77,54 +235,4 @@
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
-
-  .souza-arrow-animated {
-    display: none;
-  }
-
-  .souza-arrow-static {
-    display: inline;
-  }
 }
-
-:root {
-  --site-primary: #1A3147;
-  --site-primary-dark: #122334;
-  --site-accent: #C25B3A;
-  --site-accent-dark: #A64B2E;
-  --site-canvas: #F7F8FA;
-  --site-surface: #FFFFFF;
-}
-
-/* Dynamic Admin Theme Overrides */
-html[data-custom-theme="true"] .bg-\[\#1A3147\] {
-  background-color: var(--site-primary) !important;
-}
-html[data-custom-theme="true"] .hover\:bg-\[\#122334\]:hover {
-  background-color: var(--site-primary-dark) !important;
-}
-html[data-custom-theme="true"] .text-\[\#1A3147\] {
-  color: var(--site-primary) !important;
-}
-html[data-custom-theme="true"] .border-\[\#1A3147\] {
-  border-color: var(--site-primary) !important;
-}
-html[data-custom-theme="true"] .bg-\[\#C25B3A\] {
-  background-color: var(--site-accent) !important;
-}
-html[data-custom-theme="true"] .hover\:bg-\[\#A64B2E\]:hover {
-  background-color: var(--site-accent-dark) !important;
-}
-html[data-custom-theme="true"] .text-\[\#C25B3A\] {
-  color: var(--site-accent) !important;
-}
-html[data-custom-theme="true"] .border-\[\#C25B3A\] {
-  border-color: var(--site-accent) !important;
-}
-html[data-custom-theme="true"] .bg-\[\#F7F8FA\] {
-  background-color: var(--site-canvas) !important;
-}
-html[data-custom-theme="true"] .bg-white {
-  background-color: var(--site-surface) !important;
-}
-

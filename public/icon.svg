@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="navyBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#193052" />
+      <stop offset="50%" stop-color="#10223D" />
+      <stop offset="100%" stop-color="#091528" />
+    </linearGradient>
+    <linearGradient id="goldBorder" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FBF0B2" />
+      <stop offset="28%" stop-color="#E5BC5B" />
+      <stop offset="65%" stop-color="#C8932E" />
+      <stop offset="100%" stop-color="#F0D278" />
+    </linearGradient>
+    <linearGradient id="goldSymbol" x1="20%" y1="0%" x2="80%" y2="100%">
+      <stop offset="0%" stop-color="#FFF2B2" />
+      <stop offset="30%" stop-color="#EAC260" />
+      <stop offset="72%" stop-color="#C9942E" />
+      <stop offset="100%" stop-color="#A6741D" />
+    </linearGradient>
+  </defs>
+  <rect x="24" y="24" width="464" height="464" rx="108" fill="url(#navyBg)" stroke="url(#goldBorder)" stroke-width="26" />
+  <rect x="44" y="44" width="424" height="424" rx="90" fill="none" stroke="#FFF4C2" stroke-opacity="0.16" stroke-width="4" />
+  <text
+    x="256"
+    y="354"
+    text-anchor="middle"
+    font-family="DejaVu Sans, Arial, Helvetica, sans-serif"
+    font-weight="800"
+    font-size="305"
+    fill="url(#goldSymbol)"
+  >$</text>
+</svg>

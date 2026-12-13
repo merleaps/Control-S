@@ -1,606 +1,516 @@
-import { onAuthStateChanged, type User } from 'firebase/auth';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AdminPanelView } from './components/AdminPanelView';
-import { CatalogView } from './components/CatalogView';
-import { ChatNegotiationView } from './components/ChatNegotiationView';
-import { ChatUsersDirectoryView } from './components/ChatUsersDirectoryView';
-import { Header, type ActiveTab } from './components/Header';
-import { HowItWorksView } from './components/HowItWorksView';
-import { ItemDetailModal } from './components/ItemDetailModal';
-import { MobileBottomNav } from './components/MobileBottomNav';
-import { MyItemsView } from './components/MyItemsView';
-import { ProposalsView } from './components/ProposalsView';
-import { PublishItemModal } from './components/PublishItemModal';
-import { ReputacaoView } from './components/ReputacaoView';
-import { SouzaLogo } from './components/SouzaLogo';
-import { TraderProfileView } from './components/TraderProfileView';
-import { UserRegistrationModal } from './components/UserRegistrationModal';
-import { SHOWCASE_ITEMS } from './data/showcaseItems';
-import { auth, signInWithGoogle, signOutUser } from './lib/firebase';
+import React, { useState } from 'react';
 import {
-  fetchPublicCatalogItems,
-  subscribeToReceivedProposals,
-  subscribeToSentProposals,
-  subscribeToSiteConfig,
-  subscribeToUserItems,
-} from './lib/firestoreService';
-import { GMP_QUOTA_EVENT } from './lib/mapsQuota';
-import {
-  DEFAULT_SITE_CONFIG,
-  applySiteConfigThemeToDocument,
-  type SiteConfig,
-} from './lib/siteConfig';
-import { buildTraderDirectory, type DirectoryTrader } from './lib/traderDirectory';
-import type { TradeItem, TradeProposal } from './types/feira';
+  AlertTriangle,
+  CalendarCheck2,
+  ChevronLeft,
+  ChevronRight,
+  Cloud,
+  Coffee,
+  Globe,
+  LayoutDashboard,
+  LogIn,
+  LogOut,
+  Moon,
+  ShoppingBag,
+  SlidersHorizontal,
+  Sun,
+  Wallet,
+} from 'lucide-react';
+import { ExpenseTab } from './types/expenses';
+import { getTabLabel } from './types/adminConfig';
+import { formatMonthLabel, getCurrentMonthKey, shiftMonthKey } from './lib/format';
+import { useExpenseStore } from './lib/expenseStore';
+import { useAdminConfig } from './lib/adminStore';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { ControlSLogo } from './components/ControlSLogo';
+import { DashboardTab } from './components/DashboardTab';
+import { GanhosTab } from './components/GanhosTab';
+import { DiaADiaTab } from './components/DiaADiaTab';
+import { ContasDoMesTab } from './components/ContasDoMesTab';
+import { DespesaTab } from './components/DespesaTab';
+import { InternetTab } from './components/InternetTab';
+import { ImprevistosTab } from './components/ImprevistosTab';
+import { AdminTab } from './components/AdminTab';
+import { PWAInstallButton } from './components/PWAInstallButton';
+import { OfflineIndicator } from './components/OfflineIndicator';
 
-type FeiraSubTab = 'vitrine' | 'cadastro' | 'propostas' | 'reputacao';
-type ChatViewMode = 'directory' | 'profile' | 'room';
+interface TabConfig {
+  id: Exclude<ExpenseTab, 'admin'>;
+  label: string;
+  shortLabel: string;
+  subtitle: string;
+  icon: React.ComponentType<{ className?: string }>;
+}
 
-export default function App() {
-  const [authReady, setAuthReady] = useState(false);
-  const [user, setUser] = useState<User | null>(null);
-  const [activeTab, setActiveTab] = useState<ActiveTab>('inicio');
-  const [feiraSubTab, setFeiraSubTab] = useState<FeiraSubTab>('vitrine');
+const CORE_TABS: TabConfig[] = [
+  {
+    id: 'dashboard',
+    label: 'Dashboard',
+    shortLabel: 'Painel',
+    subtitle: 'Visão completa de todos os gastos com comparações semanal e mensal',
+    icon: LayoutDashboard,
+  },
+  {
+    id: 'ganhos',
+    label: 'Ganhos',
+    shortLabel: 'Ganhos',
+    subtitle: 'Cadastre salário bruto e descontos, acompanhe o valor líquido e veja quanto sobrou após os gastos',
+    icon: Wallet,
+  },
+  {
+    id: 'dia_a_dia',
+    label: 'Dia a Dia',
+    shortLabel: 'Dia',
+    subtitle: 'Café, doce, passagem de ônibus e rotina registrados por voz ou digitados',
+    icon: Coffee,
+  },
+  {
+    id: 'contas_mes',
+    label: 'Contas do Mês',
+    shortLabel: 'Contas',
+    subtitle: 'Cadastro de todas as contas mensais classificadas por cor de prioridade',
+    icon: CalendarCheck2,
+  },
+  {
+    id: 'despesa',
+    label: 'Despesa',
+    shortLabel: 'Despesa',
+    subtitle: 'Cadastro prévio, classificação por cor, gráfico distinto, total e registro por voz',
+    icon: ShoppingBag,
+  },
+  {
+    id: 'internet',
+    label: 'Internet',
+    shortLabel: 'Internet',
+    subtitle: 'Cadastro prévio de lojas (Shopee, Mercado Livre, etc.) e valores de cada item',
+    icon: Globe,
+  },
+  {
+    id: 'imprevistos',
+    label: 'Imprevistos',
+    shortLabel: 'Imprev.',
+    subtitle: 'Registro rápido de gastos repentinos fora do planejamento',
+    icon: AlertTriangle,
+  },
+];
 
-  const [firestoreItems, setFirestoreItems] = useState<TradeItem[]>([]);
-  const [catalogLoading, setCatalogLoading] = useState(true);
-  const [myItems, setMyItems] = useState<TradeItem[]>([]);
-  const [receivedProposals, setReceivedProposals] = useState<TradeProposal[]>([]);
-  const [sentProposals, setSentProposals] = useState<TradeProposal[]>([]);
+function ExpenseTrackerShell() {
+  const [activeTab, setActiveTab] = useState<ExpenseTab>('dashboard');
+  const [selectedMonth, setSelectedMonth] = useState<string>(getCurrentMonthKey());
+  const store = useExpenseStore();
+  const admin = useAdminConfig(store.user);
+  const isDark = admin.config.themeMode === 'dark';
 
-  const [selectedItem, setSelectedItem] = useState<TradeItem | null>(null);
-  const [publishOpen, setPublishOpen] = useState(false);
-  const [registrationOpen, setRegistrationOpen] = useState(false);
-  const [editingItem, setEditingItem] = useState<TradeItem | null>(null);
-  const [chatViewMode, setChatViewMode] = useState<ChatViewMode>('directory');
-  const [selectedTraderId, setSelectedTraderId] = useState<string | null>(null);
-  const [chatInitialProposalId, setChatInitialProposalId] = useState<string | null>(null);
-  const [chatInitialTargetItem, setChatInitialTargetItem] = useState<TradeItem | null>(null);
-  const [chatInitialOfferedOwnItemId, setChatInitialOfferedOwnItemId] = useState<string | null>(null);
-  const [mapsQuotaExceeded, setMapsQuotaExceeded] = useState(false);
-  const [savedSiteConfig, setSavedSiteConfig] = useState<SiteConfig>(DEFAULT_SITE_CONFIG);
-  const [previewSiteConfig, setPreviewSiteConfig] = useState<SiteConfig | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
+  const toggleThemeMode = () => {
+    admin.updateConfig((prev) => ({
+      ...prev,
+      themeMode: prev.themeMode === 'dark' ? 'light' : 'dark',
+    }));
+  };
 
-  const effectiveSiteConfig = previewSiteConfig ?? savedSiteConfig;
-
-  const [defaultCity, setDefaultCity] = useState('São Paulo');
-  const [defaultState, setDefaultState] = useState('SP');
-
-  const notify = useCallback((message: string) => {
-    setToast(message);
-  }, []);
-
-  useEffect(() => {
-    if (!toast) return;
-    const timer = window.setTimeout(() => setToast(null), 4000);
-    return () => window.clearTimeout(timer);
-  }, [toast]);
-
-  // Listen for Google Maps Platform Demo Key quota exceeded events
-  useEffect(() => {
-    const onQuotaExceeded = () => setMapsQuotaExceeded(true);
-    window.addEventListener(GMP_QUOTA_EVENT, onQuotaExceeded);
-    return () => window.removeEventListener(GMP_QUOTA_EVENT, onQuotaExceeded);
-  }, []);
-
-  // Subscribe to persistent site-wide interface configuration
-  useEffect(() => {
-    const unsub = subscribeToSiteConfig(setSavedSiteConfig);
-    return unsub;
-  }, []);
-
-  // Apply dynamic theme CSS variables whenever saved or preview config changes
-  useEffect(() => {
-    applySiteConfigThemeToDocument(effectiveSiteConfig);
-  }, [effectiveSiteConfig]);
-
-  // Auth Readiness Gate
-  useEffect(() => {
-    const unsub = onAuthStateChanged(auth, (nextUser) => {
-      setUser(nextUser);
-      setAuthReady(true);
-    });
-    return unsub;
-  }, []);
-
-  // One-time / refreshable public catalog fetch
-  const refreshCatalog = useCallback(async () => {
-    setCatalogLoading(true);
-    try {
-      const liveItems = await fetchPublicCatalogItems();
-      setFirestoreItems(liveItems);
-    } catch (err) {
-      console.error('Erro ao carregar catálogo:', err);
-    } finally {
-      setCatalogLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void refreshCatalog();
-  }, [refreshCatalog]);
-
-  // Live subscriptions gated strictly on authReady & user.uid
-  const uid = user?.uid ?? null;
-  useEffect(() => {
-    if (!authReady || !uid) {
-      setMyItems([]);
-      setReceivedProposals([]);
-      setSentProposals([]);
-      return;
-    }
-
-    const unsubMyItems = subscribeToUserItems(uid, setMyItems);
-    const unsubReceived = subscribeToReceivedProposals(uid, setReceivedProposals);
-    const unsubSent = subscribeToSentProposals(uid, setSentProposals);
-
-    return () => {
-      unsubMyItems();
-      unsubReceived();
-      unsubSent();
-    };
-  }, [authReady, uid]);
-
-  const catalogItems = useMemo(() => {
-    const liveIds = new Set(firestoreItems.map((i) => i.id));
-    const curated = SHOWCASE_ITEMS.filter((s) => !liveIds.has(s.id));
-    return [...firestoreItems, ...curated];
-  }, [firestoreItems]);
-
-  const pendingReceivedCount = useMemo(
-    () => receivedProposals.filter((p) => p.status === 'pendente').length,
-    [receivedProposals]
-  );
-
-  const activeChatCount = useMemo(() => {
-    const ids = new Set<string>();
-    for (const p of [...receivedProposals, ...sentProposals]) {
-      if (p.status === 'pendente' || p.status === 'aceita') {
-        ids.add(p.id);
-      }
-    }
-    return ids.size;
-  }, [receivedProposals, sentProposals]);
-
-  const directoryTraders = useMemo(
-    () => buildTraderDirectory(catalogItems, receivedProposals, sentProposals, uid),
-    [catalogItems, receivedProposals, sentProposals, uid]
-  );
-
-  const selectedTrader = useMemo(
-    () => directoryTraders.find((t) => t.id === selectedTraderId) ?? null,
-    [directoryTraders, selectedTraderId]
-  );
-
-  const handleNavigate = useCallback((tab: ActiveTab) => {
-    setActiveTab(tab);
-    if (tab === 'feira') {
-      setFeiraSubTab('vitrine');
-    } else if (tab === 'chat') {
-      setChatViewMode('directory');
-      setSelectedTraderId(null);
-    }
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, []);
-
-  const handleSelectTrader = useCallback((trader: DirectoryTrader) => {
-    setSelectedTraderId(trader.id);
-    setChatViewMode('profile');
-    setActiveTab('chat');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, []);
-
-  const handleOpenChatWithItem = useCallback(
-    (item: TradeItem | null, offeredOwnItemId: string | null = null) => {
-      setChatInitialProposalId(null);
-      setChatInitialTargetItem(item);
-      setChatInitialOfferedOwnItemId(offeredOwnItemId);
-      setChatViewMode('room');
-      setActiveTab('chat');
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    },
-    []
-  );
-
-  const handleOpenChatProposal = useCallback((proposalId: string) => {
-    setChatInitialTargetItem(null);
-    setChatInitialOfferedOwnItemId(null);
-    setChatInitialProposalId(proposalId);
-    setChatViewMode('room');
-    setActiveTab('chat');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, []);
-
-  const handleClearChatInitialSelection = useCallback(() => {
-    setChatInitialProposalId(null);
-    setChatInitialTargetItem(null);
-    setChatInitialOfferedOwnItemId(null);
-  }, []);
-
-  const handleSignIn = useCallback(async () => {
-    try {
-      await signInWithGoogle();
-      notify('Login realizado com sucesso.');
-    } catch (err) {
-      if (err instanceof Error && !err.message.includes('popup-closed-by-user')) {
-        notify('Não foi possível concluir o login com Google.');
-      }
-    }
-  }, [notify]);
-
-  const handleSignOut = useCallback(async () => {
-    try {
-      await signOutUser();
-      setActiveTab('inicio');
-      notify('Você saiu da sua conta.');
-    } catch {
-      notify('Erro ao sair da conta.');
-    }
-  }, [notify]);
-
-  const handleOpenPublish = useCallback(() => {
-    setEditingItem(null);
-    setPublishOpen(true);
-  }, []);
-
-  const handleEditItem = useCallback((item: TradeItem) => {
-    setEditingItem(item);
-    setPublishOpen(true);
-  }, []);
-
-  const handleProfileCityChange = useCallback((city: string, state: string) => {
-    setDefaultCity(city);
-    setDefaultState(state);
-  }, []);
+  const activeCoreConfig = CORE_TABS.find((t) => t.id === activeTab);
+  const currentTitle =
+    activeTab === 'admin' ? 'Admin — Personalização' : getTabLabel(admin.config, activeTab);
+  const currentShortLabel =
+    activeTab === 'admin'
+      ? 'Admin'
+      : activeCoreConfig
+        ? getTabLabel(admin.config, activeCoreConfig.id)
+        : 'Painel';
+  const currentSubtitle =
+    activeTab === 'admin'
+      ? 'Edite cores, ative o tema Dark, renomeie abas e adicione novas opções em toda a aplicação'
+      : activeCoreConfig?.subtitle ?? '';
 
   return (
-    <div className="min-h-[100dvh] flex flex-col bg-[#F7F8FA] text-[#142333] overflow-x-clip">
-      {mapsQuotaExceeded && (
-        <div
-          role="alert"
-          className="sticky top-0 z-50 bg-amber-50 border-b border-amber-300 text-amber-950 px-4 py-3 text-xs sm:text-sm"
-        >
-          <div className="max-w-[1200px] mx-auto flex items-center justify-between gap-4">
-            <p>
-              <strong>Map quota reached.</strong> This app is using a free Google Maps demo key,
-              which has reached its daily request limit. Try again tomorrow, or switch to a personal
-              Google Maps API key to remove this limit.{' '}
-              <a
-                href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="underline font-semibold hover:text-amber-800"
+    <div className="min-h-screen bg-[#F7F8FA] text-[#142333] flex flex-col lg:flex-row">
+      {/* Desktop Left Sidebar */}
+      <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 bg-white border-r border-[#DFE4EA] lg:sticky lg:top-0 lg:h-screen">
+        <div className="p-5 border-b border-[#DFE4EA]">
+          <button
+            type="button"
+            onClick={() => setActiveTab('dashboard')}
+            className="text-left w-full cursor-pointer"
+            aria-label="Ir para o Dashboard Control-S"
+          >
+            <ControlSLogo
+              showSubtitle
+              subtitle={admin.config.subtitle}
+              logoSize={admin.config.logoSize}
+            />
+          </button>
+        </div>
+
+        <nav className="flex-1 p-3 space-y-1 overflow-y-auto" aria-label="Navegação principal">
+          {CORE_TABS.map((tab) => {
+            const Icon = tab.icon;
+            const active = activeTab === tab.id;
+            const tabLabel = getTabLabel(admin.config, tab.id);
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
+                className={`w-full min-h-[44px] px-3.5 py-2.5 rounded-xl text-sm font-semibold flex items-center gap-3 transition-colors cursor-pointer ${
+                  active
+                    ? 'bg-[#1A3147] text-white'
+                    : 'text-[#526273] hover:bg-[#EEF1F4] hover:text-[#142333]'
+                }`}
               >
-                Learn more
-              </a>
-            </p>
+                <Icon className="w-4 h-4 shrink-0" />
+                <span className="truncate">{tabLabel}</span>
+              </button>
+            );
+          })}
+
+          <div className="pt-3 mt-3 border-t border-[#EEF1F4] space-y-1">
             <button
               type="button"
-              onClick={() => setMapsQuotaExceeded(false)}
-              className="text-xs font-semibold px-2 py-1 rounded hover:bg-amber-200/60 shrink-0 cursor-pointer"
-              aria-label="Fechar aviso de cota"
+              onClick={() => setActiveTab('admin')}
+              className={`w-full min-h-[44px] px-3.5 py-2.5 rounded-xl text-sm font-semibold flex items-center gap-3 transition-colors cursor-pointer ${
+                activeTab === 'admin'
+                  ? 'bg-[#1A3147] text-white'
+                  : 'text-[#526273] hover:bg-[#EEF1F4] hover:text-[#142333]'
+              }`}
             >
-              Fechar
+              <SlidersHorizontal className="w-4 h-4 shrink-0" />
+              <span className="truncate">Admin</span>
             </button>
+
+            <button
+              type="button"
+              onClick={toggleThemeMode}
+              className="w-full min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center justify-between gap-2 text-[#526273] hover:bg-[#EEF1F4] hover:text-[#142333] transition-colors cursor-pointer"
+              title={isDark ? 'Mudar para tema Claro' : 'Mudar para tema Dark'}
+            >
+              <span className="inline-flex items-center gap-2.5">
+                {isDark ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4" />}
+                {isDark ? 'Tema Dark ativo' : 'Tema Claro ativo'}
+              </span>
+              <span className="text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-[#EEF1F4] text-[#526273]">
+                {isDark ? 'Claro' : 'Dark'}
+              </span>
+            </button>
+
+            <div className="pt-2">
+              <PWAInstallButton variant="sidebar" />
+            </div>
           </div>
-        </div>
-      )}
+        </nav>
 
-      <Header
-        activeTab={activeTab}
-        onNavigate={handleNavigate}
-        onOpenPublish={handleOpenPublish}
-        onOpenRegistration={() => setRegistrationOpen(true)}
-        activeChatCount={activeChatCount}
-        user={user}
-        siteConfig={effectiveSiteConfig}
-      />
-
-      <main className="flex-1">
-        {activeTab === 'inicio' && (
-          <CatalogView
-            items={catalogItems}
-            loading={catalogLoading}
-            onSelectItem={setSelectedItem}
-            onOpenPublish={handleOpenPublish}
-            onGoHowItWorks={() => setActiveTab('como-funciona')}
-            showHero
-            siteConfig={effectiveSiteConfig}
-          />
-        )}
-
-        {activeTab === 'como-funciona' && (
-          <HowItWorksView
-            onOpenPublish={handleOpenPublish}
-            onGoCatalog={() => {
-              setActiveTab('inicio');
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-            siteConfig={effectiveSiteConfig}
-          />
-        )}
-
-        {activeTab === 'feira' && (
-          <div>
-            {/* Workspace Toolbar for Feira do Rolo Sub-sections */}
-            <div className="bg-white border-b border-[#DFE4EA]">
-              <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-3 sm:py-4 flex items-center justify-between gap-4 overflow-x-auto no-scrollbar">
-                <div
-                  className="inline-flex items-center gap-1 p-1 bg-[#EEF1F4] rounded-lg shrink-0"
-                  role="tablist"
-                  aria-label="Seções da Feira do Rolo"
-                >
-                  {(
-                    [
-                      { id: 'vitrine', label: 'Vitrine de Trocas' },
-                      { id: 'cadastro', label: 'Cadastro e Meus Itens' },
-                      {
-                        id: 'propostas',
-                        label:
-                          pendingReceivedCount > 0
-                            ? `Propostas (${pendingReceivedCount})`
-                            : 'Propostas',
-                      },
-                      { id: 'reputacao', label: 'Reputação' },
-                    ] as const
-                  ).map((sub) => (
-                    <button
-                      key={sub.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={feiraSubTab === sub.id}
-                      onClick={() => setFeiraSubTab(sub.id)}
-                      className={`px-3.5 py-2 min-h-[40px] text-xs font-semibold rounded-md transition-colors whitespace-nowrap tabular-nums cursor-pointer ${
-                        feiraSubTab === sub.id
-                          ? 'bg-white text-[#142333] shadow-xs'
-                          : 'text-[#526273] hover:text-[#142333]'
-                      }`}
-                    >
-                      {sub.label}
-                    </button>
-                  ))}
+        {/* Account & Cloud Sync Footer */}
+        <div className="p-4 border-t border-[#DFE4EA] space-y-2.5">
+          {store.user ? (
+            <div className="space-y-2">
+              <div className="flex items-center gap-2.5">
+                {store.user.photoURL ? (
+                  <img
+                    src={store.user.photoURL}
+                    alt={store.user.displayName || 'Usuário'}
+                    className="w-8 h-8 rounded-full border border-[#DFE4EA] shrink-0"
+                    referrerPolicy="no-referrer"
+                  />
+                ) : (
+                  <div className="w-8 h-8 rounded-full bg-[#EEF1F4] text-[#1A3147] flex items-center justify-center text-xs font-bold shrink-0">
+                    {(store.user.displayName || store.user.email || 'U')[0].toUpperCase()}
+                  </div>
+                )}
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-[#142333] truncate">
+                    {store.user.displayName || 'Conta Google'}
+                  </p>
+                  <p className="text-[11px] text-emerald-700 flex items-center gap-1">
+                    <Cloud className="w-3 h-3" /> Salvo na nuvem
+                  </p>
                 </div>
               </div>
+              <button
+                type="button"
+                onClick={store.logout}
+                className="w-full min-h-[38px] px-3 py-1.5 rounded-lg border border-[#DFE4EA] text-xs font-semibold text-[#526273] hover:text-[#142333] hover:bg-[#F8FAFC] inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                Sair da conta
+              </button>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <p className="text-[11px] text-[#526273] leading-relaxed">
+                Dados salvos neste aparelho. Entre com Google para sincronizar entre celular e computador.
+              </p>
+              <button
+                type="button"
+                onClick={store.loginWithGoogle}
+                className="w-full min-h-[40px] px-3 py-2 rounded-lg bg-[#EEF1F4] hover:bg-[#DFE4EA] text-[#142333] text-xs font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              >
+                <LogIn className="w-3.5 h-3.5" />
+                Entrar com Google
+              </button>
+              {store.authError && (
+                <p className="text-[11px] text-red-600">{store.authError}</p>
+              )}
+            </div>
+          )}
+        </div>
+      </aside>
+
+      {/* Main Content Area */}
+      <div className="flex-1 min-w-0 flex flex-col">
+        {/* Top Bar (Sticky on Mobile & Desktop, Safe Area Aware for Standalone PWA) */}
+        <header className="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-[#DFE4EA] pt-safe">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-3">
+            <div className="flex items-center gap-2 min-w-0">
+              <button
+                type="button"
+                onClick={() => setActiveTab('dashboard')}
+                className="lg:hidden shrink-0 cursor-pointer"
+                aria-label="Ir para o Dashboard Control-S"
+              >
+                <ControlSLogo compact />
+              </button>
+              <div className="hidden lg:block min-w-0">
+                <h2 className="text-base sm:text-lg font-bold text-[#142333] truncate leading-tight">
+                  {currentTitle}
+                </h2>
+                <p className="text-xs text-[#526273] truncate">{currentSubtitle}</p>
+              </div>
+              <span className="lg:hidden text-xs font-semibold text-[#526273] border-l border-[#DFE4EA] pl-2 truncate">
+                {currentShortLabel}
+              </span>
             </div>
 
-            {feiraSubTab === 'vitrine' && (
-              <CatalogView
-                items={catalogItems}
-                loading={catalogLoading}
-                onSelectItem={setSelectedItem}
-                onOpenPublish={handleOpenPublish}
-                onGoHowItWorks={() => setActiveTab('como-funciona')}
-                showHero={false}
-                siteConfig={effectiveSiteConfig}
-              />
-            )}
+            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+              {/* Month Switcher (hidden on Admin tab for cleaner focus) */}
+              {activeTab !== 'admin' && (
+                <div className="inline-flex items-center rounded-lg border border-[#DFE4EA] bg-[#F8FAFC]">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedMonth((m) => shiftMonthKey(m, -1))}
+                    aria-label="Mês anterior"
+                    className="p-2 text-[#526273] hover:text-[#142333] cursor-pointer"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedMonth(getCurrentMonthKey())}
+                    title="Voltar para o mês atual"
+                    className="px-1.5 sm:px-3 text-xs sm:text-sm font-semibold text-[#142333] whitespace-nowrap cursor-pointer"
+                  >
+                    {formatMonthLabel(selectedMonth)}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedMonth((m) => shiftMonthKey(m, 1))}
+                    aria-label="Próximo mês"
+                    className="p-2 text-[#526273] hover:text-[#142333] cursor-pointer"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
 
-            {feiraSubTab === 'cadastro' && (
-              <MyItemsView
-                user={user}
-                myItems={myItems}
-                onSignIn={handleSignIn}
-                onSignOut={handleSignOut}
-                onOpenPublish={handleOpenPublish}
-                onEditItem={handleEditItem}
-                onNotify={notify}
-                onProfileCityChange={handleProfileCityChange}
-              />
-            )}
+              {/* Mobile Quick Install PWA + Theme Toggle + Admin Button */}
+              <PWAInstallButton variant="header" />
 
-            {feiraSubTab === 'propostas' && (
-              <ProposalsView
-                user={user}
-                receivedProposals={receivedProposals}
-                sentProposals={sentProposals}
-                onSignIn={handleSignIn}
-                onGoCatalog={() => setFeiraSubTab('vitrine')}
-                onOpenChatRoom={handleOpenChatProposal}
-                onNotify={notify}
-              />
-            )}
+              <button
+                type="button"
+                onClick={toggleThemeMode}
+                title={isDark ? 'Ativar tema Claro' : 'Ativar tema Dark'}
+                aria-label={isDark ? 'Ativar tema Claro' : 'Ativar tema Dark'}
+                className="lg:hidden min-h-[38px] min-w-[38px] px-2 rounded-lg border border-[#DFE4EA] bg-white text-[#142333] inline-flex items-center justify-center cursor-pointer"
+              >
+                {isDark ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4" />}
+              </button>
 
-            {feiraSubTab === 'reputacao' && (
-              <ReputacaoView
-                user={user}
-                myItems={myItems}
-                receivedProposals={receivedProposals}
-                sentProposals={sentProposals}
-                catalogItems={catalogItems}
-                onSignIn={handleSignIn}
-                onSelectItem={setSelectedItem}
-              />
-            )}
+              <button
+                type="button"
+                onClick={() => setActiveTab(activeTab === 'admin' ? 'dashboard' : 'admin')}
+                title="Abrir aba Admin"
+                aria-label="Abrir aba Admin"
+                className={`lg:hidden min-h-[38px] px-2.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+                  activeTab === 'admin'
+                    ? 'bg-[#1A3147] text-white'
+                    : 'border border-[#DFE4EA] bg-white text-[#142333]'
+                }`}
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Admin</span>
+              </button>
+
+              {/* Mobile Google Sync Action */}
+              <div className="lg:hidden">
+                {store.user ? (
+                  <button
+                    type="button"
+                    onClick={store.logout}
+                    title="Sair da conta Google"
+                    className="min-h-[38px] px-2.5 rounded-lg border border-[#DFE4EA] bg-white text-xs font-semibold text-[#142333] inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Cloud className="w-3.5 h-3.5 text-emerald-600" />
+                    <span className="hidden sm:inline">Sair</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={store.loginWithGoogle}
+                    title="Entrar com Google para sincronizar"
+                    className="min-h-[38px] px-2.5 rounded-lg bg-[#1A3147] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <LogIn className="w-3.5 h-3.5" />
+                    <span className="hidden sm:inline">Entrar</span>
+                  </button>
+                )}
+              </div>
+            </div>
           </div>
-        )}
+        </header>
 
-        {activeTab === 'chat' && chatViewMode === 'directory' && (
-          <ChatUsersDirectoryView
-            traders={directoryTraders}
-            activeChatCount={activeChatCount}
-            onSelectTrader={handleSelectTrader}
-            onOpenDirectChatRoom={() => {
-              setChatViewMode('room');
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-          />
-        )}
-
-        {activeTab === 'chat' && chatViewMode === 'profile' && selectedTrader && (
-          <TraderProfileView
-            trader={selectedTrader}
-            user={user}
-            myItems={myItems}
-            onBackToUsers={() => {
-              setChatViewMode('directory');
-              setSelectedTraderId(null);
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-            onStartChatWithTrader={(targetItem, offeredOwnItemId) =>
-              handleOpenChatWithItem(targetItem, offeredOwnItemId ?? null)
-            }
-            onOpenExistingThread={handleOpenChatProposal}
-            onSelectItem={setSelectedItem}
-            onOpenPublish={handleOpenPublish}
-            onSignIn={handleSignIn}
-          />
-        )}
-
-        {activeTab === 'chat' &&
-          (chatViewMode === 'room' || (chatViewMode === 'profile' && !selectedTrader)) && (
-            <ChatNegotiationView
-              user={user}
-              receivedProposals={receivedProposals}
-              sentProposals={sentProposals}
-              catalogItems={catalogItems}
-              myItems={myItems}
-              initialProposalId={chatInitialProposalId}
-              initialTargetItem={chatInitialTargetItem}
-              initialOfferedOwnItemId={chatInitialOfferedOwnItemId}
-              onClearInitialSelection={handleClearChatInitialSelection}
-              onBackToUsers={() => {
-                setChatViewMode('directory');
-                setSelectedTraderId(null);
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
-              onSignIn={handleSignIn}
-              onGoCatalog={() => {
-                setActiveTab('inicio');
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
-              onNotify={notify}
+        {/* Active Tab Workspace */}
+        <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-5 pb-24 lg:pb-10">
+          {activeTab === 'dashboard' && (
+            <DashboardTab
+              selectedMonth={selectedMonth}
+              data={store.data}
+              isLocalMode={!store.user}
+              isDark={isDark}
+              tabLabels={admin.config.tabLabels}
+              totalRecordCount={store.totalRecordCount}
+              onNavigateTab={setActiveTab}
+              onLoadSampleData={store.loadSampleData}
+              onResetAllRecords={store.resetAllRecords}
             />
           )}
 
-        {activeTab === 'admin' && (
-          <AdminPanelView
-            user={user}
-            savedConfig={savedSiteConfig}
-            onPreviewConfig={setPreviewSiteConfig}
-            onSignIn={handleSignIn}
-            onSignOut={handleSignOut}
-            onGoHome={() => handleNavigate('inicio')}
-            onNotify={notify}
-          />
-        )}
-      </main>
+          {activeTab === 'ganhos' && (
+            <GanhosTab
+              selectedMonth={selectedMonth}
+              data={store.data}
+              tabLabels={admin.config.tabLabels}
+              onSaveIncome={store.saveMonthlyIncome}
+              onNavigateTab={setActiveTab}
+            />
+          )}
 
-      {/* Clean Editorial Footer */}
-      <footer className="bg-white border-t border-[#DFE4EA] pb-20 lg:pb-0">
-        <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-8 sm:py-10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
-          <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4">
-            <SouzaLogo className="h-11 sm:h-14" />
-            <p className="text-xs text-[#526273] max-w-xs">
-              {effectiveSiteConfig.footerTagline}
-            </p>
-          </div>
+          {activeTab === 'dia_a_dia' && (
+            <DiaADiaTab
+              selectedMonth={selectedMonth}
+              expenses={store.data.dailyExpenses}
+              quickOptions={admin.config.dailyQuickOptions}
+              showQuickShortcuts={admin.config.showQuickShortcuts}
+              onAdd={store.addDailyExpense}
+              onDelete={store.deleteDailyExpense}
+            />
+          )}
 
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2.5 text-xs text-[#526273]">
-            <button
-              type="button"
-              onClick={() => handleNavigate('inicio')}
-              className="hover:text-[#1A3147] transition-colors cursor-pointer"
-            >
-              {effectiveSiteConfig.navInicioLabel}
-            </button>
-            <button
-              type="button"
-              onClick={() => handleNavigate('como-funciona')}
-              className="hover:text-[#1A3147] transition-colors cursor-pointer"
-            >
-              {effectiveSiteConfig.navComoFuncionaLabel}
-            </button>
-            <button
-              type="button"
-              onClick={() => handleNavigate('feira')}
-              className="hover:text-[#1A3147] transition-colors cursor-pointer"
-            >
-              {effectiveSiteConfig.navFeiraLabel}
-            </button>
-            <button
-              type="button"
-              onClick={() => handleNavigate('chat')}
-              className="hover:text-[#1A3147] transition-colors cursor-pointer"
-            >
-              Chat de Negociação
-            </button>
-            <button
-              type="button"
-              onClick={() => handleNavigate('admin')}
-              className="hover:text-[#1A3147] font-semibold transition-colors cursor-pointer"
-            >
-              Admin
-            </button>
-          </div>
+          {activeTab === 'contas_mes' && (
+            <ContasDoMesTab
+              selectedMonth={selectedMonth}
+              bills={store.data.monthlyBills}
+              isDark={isDark}
+              onAdd={store.addMonthlyBill}
+              onTogglePaid={store.toggleMonthlyBillPaid}
+              onDelete={store.deleteMonthlyBill}
+            />
+          )}
+
+          {activeTab === 'despesa' && (
+            <DespesaTab
+              selectedMonth={selectedMonth}
+              catalog={store.data.despesaCatalog}
+              entries={store.data.despesaEntries}
+              categories={admin.config.despesaCategories}
+              isDark={isDark}
+              onAddCatalogItem={store.addDespesaCatalogItem}
+              onDeleteCatalogItem={store.deleteDespesaCatalogItem}
+              onAddEntry={store.addDespesaEntry}
+              onDeleteEntry={store.deleteDespesaEntry}
+            />
+          )}
+
+          {activeTab === 'internet' && (
+            <InternetTab
+              selectedMonth={selectedMonth}
+              companies={store.data.internetCompanies}
+              purchases={store.data.internetPurchases}
+              quickStores={admin.config.internetQuickStores}
+              showQuickShortcuts={admin.config.showQuickShortcuts}
+              onAddCompany={store.addInternetCompany}
+              onDeleteCompany={store.deleteInternetCompany}
+              onAddPurchase={store.addInternetPurchase}
+              onDeletePurchase={store.deleteInternetPurchase}
+            />
+          )}
+
+          {activeTab === 'imprevistos' && (
+            <ImprevistosTab
+              selectedMonth={selectedMonth}
+              expenses={store.data.unplannedExpenses}
+              onAdd={store.addUnplannedExpense}
+              onDelete={store.deleteUnplannedExpense}
+            />
+          )}
+
+          {activeTab === 'admin' && (
+            <AdminTab
+              config={admin.config}
+              isCloudSynced={Boolean(store.user)}
+              totalRecordCount={store.totalRecordCount}
+              onUpdateConfig={admin.updateConfig}
+              onResetConfig={admin.resetConfig}
+              onResetAllRecords={store.resetAllRecords}
+            />
+          )}
+        </main>
+      </div>
+
+      {/* Mobile Bottom Tab Bar (7 Core Tabs, Touch-Friendly, Safe Area Aware) */}
+      <nav
+        aria-label="Abas principais"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-[#DFE4EA] pb-safe"
+      >
+        <div className="grid grid-cols-7">
+          {CORE_TABS.map((tab) => {
+            const Icon = tab.icon;
+            const active = activeTab === tab.id;
+            const customLabel = admin.config.tabLabels[tab.id];
+            const mobileLabel =
+              customLabel && customLabel !== tab.label ? customLabel : tab.shortLabel;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
+                className={`min-h-[56px] px-1 py-1.5 flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer ${
+                  active ? 'text-[#1A3147]' : 'text-[#64748B]'
+                }`}
+              >
+                <span
+                  className={`p-1 rounded-lg ${
+                    active ? 'bg-[#1A3147] text-white' : ''
+                  }`}
+                >
+                  <Icon className="w-4 h-4" />
+                </span>
+                <span className="text-[10px] font-semibold leading-none truncate max-w-full">
+                  {mobileLabel}
+                </span>
+              </button>
+            );
+          })}
         </div>
-      </footer>
+      </nav>
 
-      {/* Modals */}
-      <ItemDetailModal
-        item={selectedItem}
-        onClose={() => setSelectedItem(null)}
-        user={user}
-        userItems={myItems}
-        onSignIn={handleSignIn}
-        onEditOwnItem={handleEditItem}
-        onOpenChatWithItem={handleOpenChatWithItem}
-        onOpenChatProposal={handleOpenChatProposal}
-        onProposalSubmitted={() => notify('Proposta de troca registrada!')}
-      />
-
-      <PublishItemModal
-        open={publishOpen}
-        editingItem={editingItem}
-        userItems={myItems}
-        announcedItems={catalogItems}
-        onSelectEditingItem={setEditingItem}
-        onClose={() => {
-          setPublishOpen(false);
-          setEditingItem(null);
-        }}
-        user={user}
-        defaultCity={defaultCity}
-        defaultState={defaultState}
-        onSignIn={handleSignIn}
-        onSaved={() => {
-          void refreshCatalog();
-          notify(editingItem ? 'Anúncio atualizado com sucesso.' : 'Item publicado na vitrine de trocas!');
-        }}
-      />
-
-      <UserRegistrationModal
-        open={registrationOpen}
-        onClose={() => setRegistrationOpen(false)}
-        user={user}
-        onSignOut={handleSignOut}
-        onSaved={(city, state) => {
-          handleProfileCityChange(city, state);
-          notify('Cadastro de usuário salvo com sucesso!');
-        }}
-      />
-
-      {/* Mobile Thumb-Zone Bottom Navigation */}
-      <MobileBottomNav
-        activeTab={activeTab}
-        activeChatCount={activeChatCount}
-        pendingProposalsCount={pendingReceivedCount}
-        isSignedIn={Boolean(user)}
-        onNavigate={handleNavigate}
-        onOpenPublish={handleOpenPublish}
-        onOpenRegistration={() => setRegistrationOpen(true)}
-      />
-
-      {/* Accessible Status Toast */}
-      {toast && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="fixed bottom-20 lg:bottom-5 left-4 right-4 sm:left-auto sm:right-5 z-50 bg-[#1A3147] text-white text-sm font-medium px-4 py-3 rounded-lg shadow-lg sm:max-w-sm text-center sm:text-left"
-        >
-          {toast}
-        </div>
-      )}
+      {/* Non-intrusive offline indicator for PWA mode */}
+      <OfflineIndicator />
     </div>
+  );
+}
+
+export default function App() {
+  return (
+    <ErrorBoundary>
+      <ExpenseTrackerShell />
+    </ErrorBoundary>
   );
 }

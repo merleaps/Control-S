@@ -1,8 +1,17 @@
 import { createRoot } from 'react-dom/client';
+import { registerSW } from 'virtual:pwa-register';
 import App from './App.tsx';
 import { ErrorBoundary } from './components/ErrorBoundary.tsx';
 import { GMP_QUOTA_EVENT } from './lib/mapsQuota.ts';
 import './index.css';
+
+// Register PWA service worker for offline caching and auto-updates
+registerSW({
+  immediate: true,
+  onRegisterError(error) {
+    console.warn('[PWA] Service Worker registration skipped:', error);
+  },
+});
 
 // Tier 1 Demo Key quota defense — installed before React renders
 declare global {
