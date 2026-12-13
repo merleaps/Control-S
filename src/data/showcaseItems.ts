@@ -1,0 +1,201 @@
+import type { TradeItem } from '../types/feira';
+
+export const SHOWCASE_ITEMS: TradeItem[] = [
+  {
+    id: 'showcase_camera_35mm',
+    ownerId: 'comunidade_feira',
+    ownerName: 'Henrique M.',
+    title: 'Câmera Analógica 35mm SLR + Lente 50mm f/1.4',
+    description:
+      'Corpo metálico clássico totalmente mecânico, fotômetro revisado e obturador preciso em todas as velocidades. Acompanha lente 50mm clara com anel de foco suave e alça original de couro já amaciada pelo tempo.',
+    category: 'fotografia',
+    condition: 'marcas_de_uso',
+    wantedInTrade: 'Parafusadeira de impacto 20V, bicicleta gravel ou monitor IPS 27"',
+    wantedCategories: ['ferramentas', 'esportes', 'eletronicos'],
+    city: 'São Paulo',
+    state: 'SP',
+    imageUrl: '/src/assets/images/item_vintage_camera_1797094804257.jpg',
+    deliveryMode: 'metro',
+    estimatedValue: 1850,
+    status: 'disponivel',
+    isShowcase: true,
+  },
+  {
+    id: 'showcase_drill_20v',
+    ownerId: 'comunidade_feira',
+    ownerName: 'Camila Rocha',
+    title: 'Parafusadeira e Furadeira de Impacto 20V Brushless',
+    description:
+      'Ferramenta robusta usada em projetos domésticos de marcenaria. Mandril de aperto rápido firme, acompanha bateria 5.0Ah segurando carga completa e estojo metálico com jogo de brocas de aço rápido.',
+    category: 'ferramentas',
+    condition: 'bom_estado',
+    wantedInTrade: 'Câmera analógica 35mm, cafeteira espresso manual ou serra circular',
+    wantedCategories: ['fotografia', 'casa', 'ferramentas'],
+    city: 'Curitiba',
+    state: 'PR',
+    imageUrl: '/src/assets/images/item_cordless_drill_1797094804492.jpg',
+    deliveryMode: 'ponto_referencia',
+    estimatedValue: 1400,
+    status: 'disponivel',
+    isShowcase: true,
+  },
+  {
+    id: 'showcase_guitar_sunburst',
+    ownerId: 'comunidade_feira',
+    ownerName: 'Rafael Nogueira',
+    title: 'Guitarra Elétrica Stratocaster Sunburst Braço em Maple',
+    description:
+      'Instrumento regulado recentemente por luthier, trastes polidos e elétrica revisada sem ruídos. Possui pequenas marcas naturais no verniz que dão personalidade. Acompanha suporte de chão em aço.',
+    category: 'instrumentos',
+    condition: 'bom_estado',
+    wantedInTrade: 'Toca-discos direct drive, interface de áudio 4 canais ou pedalboard montado',
+    wantedCategories: ['audio', 'instrumentos', 'eletronicos'],
+    city: 'Belo Horizonte',
+    state: 'MG',
+    imageUrl: '/src/assets/images/item_electric_guitar_1797094803488.jpg',
+    deliveryMode: 'local',
+    estimatedValue: 2600,
+    status: 'disponivel',
+    isShowcase: true,
+  },
+  {
+    id: 'showcase_bike_gravel',
+    ownerId: 'comunidade_feira',
+    ownerName: 'Lucas Farias',
+    title: 'Bicicleta Gravel Alumínio Quadro M — Freio a Disco',
+    description:
+      'Bike ágil para asfalto e estradão de terra, relação 11v revisada, pneus faixa bege com bastante borracha e cubos selados. Sempre guardada em local coberto e lubrificada após cada pedal.',
+    category: 'esportes',
+    condition: 'seminovo',
+    wantedInTrade: 'Notebook corporativo usado, sintetizador analógico ou guitarra clássica',
+    wantedCategories: ['eletronicos', 'instrumentos', 'fotografia'],
+    city: 'Porto Alegre',
+    state: 'RS',
+    imageUrl: '/src/assets/images/item_gravel_bike_1797094806519.jpg',
+    deliveryMode: 'trem',
+    estimatedValue: 3900,
+    status: 'disponivel',
+    isShowcase: true,
+  },
+  {
+    id: 'showcase_turntable_dd',
+    ownerId: 'comunidade_feira',
+    ownerName: 'Marina Duarte',
+    title: 'Toca-Discos Direct Drive Alumínio + Fone de Estúdio',
+    description:
+      'Prato pesado com pitch preciso e motor de torque alto. Acompanha cápsula com agulha em bom uso e fone aberto de referência com cabo longo. Ideal para audição doméstica ou set de vinil.',
+    category: 'audio',
+    condition: 'marcas_de_uso',
+    wantedInTrade: 'Guitarra elétrica, caixa amplificada ativa ou máquina de espresso inox',
+    wantedCategories: ['instrumentos', 'casa', 'audio'],
+    city: 'Rio de Janeiro',
+    state: 'RJ',
+    imageUrl: '/src/assets/images/item_vinyl_turntable_1797094805489.jpg',
+    deliveryMode: 'metro',
+    estimatedValue: 2400,
+    status: 'disponivel',
+    isShowcase: true,
+  },
+  {
+    id: 'showcase_espresso_inox',
+    ownerId: 'comunidade_feira',
+    ownerName: 'Diego Vasconcelos',
+    title: 'Máquina de Café Espresso Manual de Alavanca em Inox',
+    description:
+      'Cafeteira de pistão com caldeira em aço inoxidável, manômetro funcionando perfeitamente, porta-filtro com cabo de madeira e tamper calibrado. Vedação trocada há seis meses, extrai crema densa.',
+    category: 'casa',
+    condition: 'bom_estado',
+    wantedInTrade: 'Moedor de café profissional, kit de ferramentas elétricas ou câmera retrô',
+    wantedCategories: ['ferramentas', 'fotografia', 'casa'],
+    city: 'Campinas',
+    state: 'SP',
+    imageUrl: '/src/assets/images/item_espresso_machine_1797094806658.jpg',
+    deliveryMode: 'uber_entrega',
+    estimatedValue: 2150,
+    status: 'disponivel',
+    isShowcase: true,
+  },
+];
+
+export const SAMPLE_IMAGE_PRESETS = [
+  { label: 'Câmera 35mm', url: '/src/assets/images/item_vintage_camera_1797094804257.jpg' },
+  { label: 'Furadeira 20V', url: '/src/assets/images/item_cordless_drill_1797094804492.jpg' },
+  { label: 'Guitarra Sunburst', url: '/src/assets/images/item_electric_guitar_1797094803488.jpg' },
+  { label: 'Bicicleta Gravel', url: '/src/assets/images/item_gravel_bike_1797094806519.jpg' },
+  { label: 'Toca-Discos Vinil', url: '/src/assets/images/item_vinyl_turntable_1797094805489.jpg' },
+  { label: 'Máquina Espresso', url: '/src/assets/images/item_espresso_machine_1797094806658.jpg' },
+] as const;
+
+export interface CommunityTraderReputation {
+  name: string;
+  city: string;
+  state: string;
+  specialty: string;
+  completedTrades: number;
+  positiveFeedbackRate: string;
+  memberSince: string;
+  showcaseItemId: string;
+}
+
+export const COMMUNITY_REPUTATION: CommunityTraderReputation[] = [
+  {
+    name: 'Henrique M.',
+    city: 'São Paulo',
+    state: 'SP',
+    specialty: 'Fotografia analógica e lentes manuais',
+    completedTrades: 14,
+    positiveFeedbackRate: '100% positivas',
+    memberSince: '2024',
+    showcaseItemId: 'showcase_camera_35mm',
+  },
+  {
+    name: 'Camila Rocha',
+    city: 'Curitiba',
+    state: 'PR',
+    specialty: 'Ferramentas elétricas e marcenaria',
+    completedTrades: 11,
+    positiveFeedbackRate: '100% positivas',
+    memberSince: '2024',
+    showcaseItemId: 'showcase_drill_20v',
+  },
+  {
+    name: 'Rafael Nogueira',
+    city: 'Belo Horizonte',
+    state: 'MG',
+    specialty: 'Instrumentos musicais e pedais',
+    completedTrades: 9,
+    positiveFeedbackRate: '98% positivas',
+    memberSince: '2025',
+    showcaseItemId: 'showcase_guitar_sunburst',
+  },
+  {
+    name: 'Lucas Farias',
+    city: 'Porto Alegre',
+    state: 'RS',
+    specialty: 'Ciclismo gravel e componentes',
+    completedTrades: 8,
+    positiveFeedbackRate: '100% positivas',
+    memberSince: '2025',
+    showcaseItemId: 'showcase_bike_gravel',
+  },
+  {
+    name: 'Marina Duarte',
+    city: 'Rio de Janeiro',
+    state: 'RJ',
+    specialty: 'Áudio vintage, vinil e fones',
+    completedTrades: 16,
+    positiveFeedbackRate: '100% positivas',
+    memberSince: '2023',
+    showcaseItemId: 'showcase_turntable_dd',
+  },
+  {
+    name: 'Diego Vasconcelos',
+    city: 'Campinas',
+    state: 'SP',
+    specialty: 'Equipamentos de café e utilidades',
+    completedTrades: 7,
+    positiveFeedbackRate: '100% positivas',
+    memberSince: '2025',
+    showcaseItemId: 'showcase_espresso_inox',
+  },
+];

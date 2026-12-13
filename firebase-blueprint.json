@@ -1,0 +1,646 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Public trader profile with no PII, displaying name, city, state, bio, and completed swap count.",
+      "type": "object",
+      "properties": {
+        "displayName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Public display name of the trader."
+        },
+        "city": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60,
+          "description": "City where the trader prefers to exchange items."
+        },
+        "state": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 2,
+          "pattern": "^[A-Z]{2}$",
+          "description": "Two-letter Brazilian state abbreviation (UF)."
+        },
+        "bio": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 300,
+          "description": "Short description of what kinds of used gear the trader collects or swaps."
+        },
+        "interest": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 240,
+          "description": "Items or categories the user is interested in trading."
+        },
+        "tradePreference": {
+          "type": "string",
+          "enum": [
+            "trocas",
+            "trocas_dinheiro"
+          ],
+          "description": "Whether the user prefers direct swaps only or swaps plus cash difference."
+        },
+        "tradesCompleted": {
+          "type": "number",
+          "description": "Count of completed swaps."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of profile creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last profile update."
+        }
+      },
+      "required": [
+        "displayName",
+        "city",
+        "state",
+        "bio",
+        "tradesCompleted",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PrivateContact": {
+      "title": "PrivateContact",
+      "description": "Owner-only isolated contact preferences containing PII.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 120,
+          "description": "Private email address."
+        },
+        "whatsapp": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 24,
+          "description": "Optional private mobile or WhatsApp contact."
+        },
+        "cep": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 12,
+          "description": "Brazilian postal code (CEP), owner-only PII."
+        },
+        "preferredNeighborhood": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 80,
+          "description": "Preferred neighborhood or safe public spot for swaps."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last contact update."
+        }
+      },
+      "required": [
+        "email",
+        "whatsapp",
+        "preferredNeighborhood",
+        "updatedAt"
+      ]
+    },
+    "TradeItem": {
+      "title": "TradeItem",
+      "description": "A used object or piece of equipment listed strictly for trade (no cash sale).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the trader who owns this used item."
+        },
+        "ownerName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Public display name of the item owner."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 100,
+          "description": "Clear title of the used object or equipment."
+        },
+        "description": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 1000,
+          "description": "Honest description of history, specs, accessories, and wear."
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "ferramentas",
+            "eletronicos",
+            "informatica",
+            "instrumentos",
+            "esportes",
+            "casa",
+            "colecionaveis",
+            "audio",
+            "fotografia"
+          ],
+          "description": "Category of the used item."
+        },
+        "condition": {
+          "type": "string",
+          "enum": [
+            "novo",
+            "seminovo",
+            "bom_estado",
+            "marcas_de_uso",
+            "para_restauro"
+          ],
+          "description": "Physical condition of the item."
+        },
+        "wantedInTrade": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 240,
+          "description": "Objects or equipment the owner accepts in exchange."
+        },
+        "wantedCategories": {
+          "type": "array",
+          "description": "Up to 4 preferred trade categories."
+        },
+        "city": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60,
+          "description": "City where the item is located."
+        },
+        "state": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 2,
+          "pattern": "^[A-Z]{2}$",
+          "description": "Two-letter Brazilian state abbreviation (UF)."
+        },
+        "imageUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 180000,
+          "description": "Optional compressed gallery photo data URL or local asset path."
+        },
+        "deliveryMode": {
+          "type": "string",
+          "enum": [
+            "uber_entrega",
+            "trem",
+            "metro",
+            "local",
+            "ponto_referencia",
+            "presencial",
+            "envio",
+            "ambos"
+          ],
+          "description": "Preferred negotiation/exchange method for the swap."
+        },
+        "estimatedValue": {
+          "type": "number",
+          "description": "Estimated reference value in BRL to guide fair swaps (no cash sale)."
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "disponivel",
+            "em_negociacao",
+            "trocado"
+          ],
+          "description": "Current swap availability status. 'trocado' is terminal."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of item publication."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last item update."
+        }
+      },
+      "required": [
+        "ownerId",
+        "ownerName",
+        "title",
+        "description",
+        "category",
+        "condition",
+        "wantedInTrade",
+        "wantedCategories",
+        "city",
+        "state",
+        "imageUrl",
+        "deliveryMode",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TradeProposal": {
+      "title": "TradeProposal",
+      "description": "A barter proposal offering a used item in exchange for another listed item.",
+      "type": "object",
+      "properties": {
+        "proposerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the user proposing the trade."
+        },
+        "proposerName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Public display name of the proposer."
+        },
+        "targetItemId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "ID of the desired item."
+        },
+        "targetItemTitle": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 100,
+          "description": "Snapshot title of the desired item."
+        },
+        "targetOwnerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the desired item owner."
+        },
+        "targetOwnerName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Display name of the desired item owner."
+        },
+        "offeredItemId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 128,
+          "description": "Optional ID of an existing item owned by proposer."
+        },
+        "offeredItemTitle": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 100,
+          "description": "Title of the used item offered in trade."
+        },
+        "offeredItemCondition": {
+          "type": "string",
+          "enum": [
+            "novo",
+            "seminovo",
+            "bom_estado",
+            "marcas_de_uso",
+            "para_restauro"
+          ],
+          "description": "Condition of the offered item."
+        },
+        "message": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 500,
+          "description": "Message describing the offered item and swap terms."
+        },
+        "meetupPreference": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "Preferred place or method for exchanging the items."
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "pendente",
+            "aceita",
+            "recusada",
+            "cancelada"
+          ],
+          "description": "Current status of the trade proposal. Non-pendente states are terminal."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of proposal creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last status update."
+        }
+      },
+      "required": [
+        "proposerId",
+        "proposerName",
+        "targetItemId",
+        "targetItemTitle",
+        "targetOwnerId",
+        "targetOwnerName",
+        "offeredItemId",
+        "offeredItemTitle",
+        "offeredItemCondition",
+        "message",
+        "meetupPreference",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ProposalMessage": {
+      "title": "ProposalMessage",
+      "description": "A negotiation message inside an active trade proposal.",
+      "type": "object",
+      "properties": {
+        "senderId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the participant sending the message."
+        },
+        "senderName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Display name of the sender."
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400,
+          "description": "Message body."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of message creation."
+        }
+      },
+      "required": [
+        "senderId",
+        "senderName",
+        "text",
+        "createdAt"
+      ]
+    },
+    "AdminRole": {
+      "title": "AdminRole",
+      "description": "Read-only admin role marker document used for RBAC verification.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 120,
+          "description": "Verified administrator email."
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Administrator display name."
+        }
+      },
+      "required": [
+        "email",
+        "displayName"
+      ]
+    },
+    "SiteConfig": {
+      "title": "SiteConfig",
+      "description": "Persistent site-wide interface customization managed exclusively by the administrator.",
+      "type": "object",
+      "properties": {
+        "primaryColor": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "minLength": 7,
+          "maxLength": 7
+        },
+        "accentColor": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "minLength": 7,
+          "maxLength": 7
+        },
+        "canvasColor": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "minLength": 7,
+          "maxLength": 7
+        },
+        "surfaceColor": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "minLength": 7,
+          "maxLength": 7
+        },
+        "announcementEnabled": {
+          "type": "boolean"
+        },
+        "announcementText": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "navInicioLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30
+        },
+        "navComoFuncionaLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30
+        },
+        "navFeiraLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30
+        },
+        "publishButtonLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "logoSize": {
+          "type": "string",
+          "enum": [
+            "compact",
+            "default",
+            "large"
+          ]
+        },
+        "showHero": {
+          "type": "boolean"
+        },
+        "heroImageSide": {
+          "type": "string",
+          "enum": [
+            "right",
+            "left"
+          ]
+        },
+        "heroEyebrow": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "heroTitle": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 140
+        },
+        "heroSubtitle": {
+          "type": "string",
+          "maxLength": 360
+        },
+        "heroCtaLabel": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 48
+        },
+        "catalogTitle": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "catalogSubtitle": {
+          "type": "string",
+          "maxLength": 220
+        },
+        "howItWorksObjective": {
+          "type": "string",
+          "maxLength": 320
+        },
+        "rule1": {
+          "type": "string",
+          "maxLength": 260
+        },
+        "rule2": {
+          "type": "string",
+          "maxLength": 260
+        },
+        "rule3": {
+          "type": "string",
+          "maxLength": 260
+        },
+        "rule4": {
+          "type": "string",
+          "maxLength": 260
+        },
+        "rule5": {
+          "type": "string",
+          "maxLength": 260
+        },
+        "footerTagline": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "primaryColor",
+        "accentColor",
+        "canvasColor",
+        "surfaceColor",
+        "announcementEnabled",
+        "announcementText",
+        "navInicioLabel",
+        "navComoFuncionaLabel",
+        "navFeiraLabel",
+        "publishButtonLabel",
+        "logoSize",
+        "showHero",
+        "heroImageSide",
+        "heroEyebrow",
+        "heroTitle",
+        "heroSubtitle",
+        "heroCtaLabel",
+        "catalogTitle",
+        "catalogSubtitle",
+        "howItWorksObjective",
+        "rule1",
+        "rule2",
+        "rule3",
+        "rule4",
+        "rule5",
+        "footerTagline",
+        "updatedBy",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Public trader profile documents containing no PII."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": {
+        "$ref": "#/entities/PrivateContact"
+      },
+      "description": "Owner-only private contact information isolated from public profiles."
+    },
+    "/items/{itemId}": {
+      "schema": {
+        "$ref": "#/entities/TradeItem"
+      },
+      "description": "Used objects and equipment available strictly for trade."
+    },
+    "/proposals/{proposalId}": {
+      "schema": {
+        "$ref": "#/entities/TradeProposal"
+      },
+      "description": "Barter proposals exchanged between two traders (readable by participants and verified admin)."
+    },
+    "/proposals/{proposalId}/messages/{messageId}": {
+      "schema": {
+        "$ref": "#/entities/ProposalMessage"
+      },
+      "description": "Negotiation messages restricted to the two proposal participants and verified admin."
+    },
+    "/admins/{adminId}": {
+      "schema": {
+        "$ref": "#/entities/AdminRole"
+      },
+      "description": "Write-locked admin role marker documents."
+    },
+    "/siteConfig/{configId}": {
+      "schema": {
+        "$ref": "#/entities/SiteConfig"
+      },
+      "description": "Publicly readable site interface configuration writable exclusively by the verified administrator."
+    }
+  }
+}

@@ -1,0 +1,365 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Bootstrapped Admin RBAC helper (requires verified email or trusted /admins doc)
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && (
+          request.auth.token.email == 'edilson.action2@gmail.com'
+          || exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        );
+    }
+
+    // 0. Write-Locked Admin Registry (No client self-escalation)
+    match /admins/{adminId} {
+      allow get: if request.auth != null && request.auth.uid == adminId && adminId.size() <= 128 && adminId.matches('^[a-zA-Z0-9_\\-]+$');
+      allow list, create, update, delete: if false;
+    }
+
+    // 0b. Site-Wide Interface Customization (Public get on 'main', Admin-only writes)
+    match /siteConfig/{configId} {
+      function isValidHexColor(val) {
+        return val is string && val.size() == 7 && val.matches('^#[0-9a-fA-F]{6}$');
+      }
+
+      function isValidSiteConfig(d) {
+        return (
+          d.keys().hasAll([
+            'primaryColor', 'accentColor', 'canvasColor', 'surfaceColor',
+            'announcementEnabled', 'announcementText',
+            'navInicioLabel', 'navComoFuncionaLabel', 'navFeiraLabel',
+            'publishButtonLabel', 'logoSize',
+            'showHero', 'heroImageSide', 'heroEyebrow', 'heroTitle', 'heroSubtitle', 'heroCtaLabel',
+            'catalogTitle', 'catalogSubtitle',
+            'howItWorksObjective', 'rule1', 'rule2', 'rule3', 'rule4', 'rule5',
+            'footerTagline', 'updatedBy', 'updatedAt'
+          ])
+          && d.keys().hasOnly([
+            'primaryColor', 'accentColor', 'canvasColor', 'surfaceColor',
+            'announcementEnabled', 'announcementText',
+            'navInicioLabel', 'navComoFuncionaLabel', 'navFeiraLabel',
+            'publishButtonLabel', 'logoSize',
+            'showHero', 'heroImageSide', 'heroEyebrow', 'heroTitle', 'heroSubtitle', 'heroCtaLabel',
+            'catalogTitle', 'catalogSubtitle',
+            'howItWorksObjective', 'rule1', 'rule2', 'rule3', 'rule4', 'rule5',
+            'footerTagline', 'updatedBy', 'updatedAt'
+          ])
+        ) && (
+          isValidHexColor(d.primaryColor)
+          && isValidHexColor(d.accentColor)
+          && isValidHexColor(d.canvasColor)
+          && isValidHexColor(d.surfaceColor)
+        ) && (
+          d.announcementEnabled is bool
+          && d.announcementText is string && d.announcementText.size() <= 180
+          && d.navInicioLabel is string && d.navInicioLabel.size() >= 1 && d.navInicioLabel.size() <= 30
+          && d.navComoFuncionaLabel is string && d.navComoFuncionaLabel.size() >= 1 && d.navComoFuncionaLabel.size() <= 30
+          && d.navFeiraLabel is string && d.navFeiraLabel.size() >= 1 && d.navFeiraLabel.size() <= 30
+        ) && (
+          d.publishButtonLabel is string && d.publishButtonLabel.size() >= 1 && d.publishButtonLabel.size() <= 32
+          && d.logoSize in ['compact', 'default', 'large']
+          && d.showHero is bool
+          && d.heroImageSide in ['right', 'left']
+          && d.heroEyebrow is string && d.heroEyebrow.size() <= 120
+        ) && (
+          d.heroTitle is string && d.heroTitle.size() >= 3 && d.heroTitle.size() <= 140
+          && d.heroSubtitle is string && d.heroSubtitle.size() <= 360
+          && d.heroCtaLabel is string && d.heroCtaLabel.size() >= 2 && d.heroCtaLabel.size() <= 48
+          && d.catalogTitle is string && d.catalogTitle.size() >= 2 && d.catalogTitle.size() <= 100
+          && d.catalogSubtitle is string && d.catalogSubtitle.size() <= 220
+        ) && (
+          d.howItWorksObjective is string && d.howItWorksObjective.size() <= 320
+          && d.rule1 is string && d.rule1.size() <= 260
+          && d.rule2 is string && d.rule2.size() <= 260
+          && d.rule3 is string && d.rule3.size() <= 260
+          && d.rule4 is string && d.rule4.size() <= 260
+          && d.rule5 is string && d.rule5.size() <= 260
+        ) && (
+          d.footerTagline is string && d.footerTagline.size() <= 160
+          && d.updatedBy is string && d.updatedBy.size() <= 120
+          && d.updatedAt is timestamp
+        );
+      }
+
+      allow get: if configId == 'main';
+      allow list: if false;
+      allow create: if isAdmin()
+        && configId == 'main'
+        && isValidSiteConfig(request.resource.data)
+        && request.resource.data.updatedAt == request.time;
+      allow update: if isAdmin()
+        && configId == 'main'
+        && isValidSiteConfig(request.resource.data)
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'primaryColor', 'accentColor', 'canvasColor', 'surfaceColor',
+          'announcementEnabled', 'announcementText',
+          'navInicioLabel', 'navComoFuncionaLabel', 'navFeiraLabel',
+          'publishButtonLabel', 'logoSize',
+          'showHero', 'heroImageSide', 'heroEyebrow', 'heroTitle', 'heroSubtitle', 'heroCtaLabel',
+          'catalogTitle', 'catalogSubtitle',
+          'howItWorksObjective', 'rule1', 'rule2', 'rule3', 'rule4', 'rule5',
+          'footerTagline', 'updatedBy', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    // 1. Public Trader Profiles (Zero PII)
+    match /users/{userId} {
+      function isValidUserProfile(d) {
+        return (
+          d.keys().hasAll(['displayName', 'city', 'state', 'bio', 'tradesCompleted', 'createdAt', 'updatedAt'])
+          && d.keys().hasOnly(['displayName', 'city', 'state', 'bio', 'interest', 'tradePreference', 'tradesCompleted', 'createdAt', 'updatedAt'])
+        ) && (
+          d.displayName is string && d.displayName.size() <= 80
+          && d.city is string && d.city.size() <= 60
+          && d.state is string && d.state.size() == 2
+        ) && (
+          d.bio is string && d.bio.size() <= 300
+          && (!('interest' in d) || (d.interest is string && d.interest.size() <= 240))
+          && (!('tradePreference' in d) || d.tradePreference in ['trocas', 'trocas_dinheiro'])
+          && d.tradesCompleted is int && d.tradesCompleted >= 0
+          && d.createdAt is timestamp && d.updatedAt is timestamp
+        );
+      }
+
+      allow get: if request.auth != null && userId.size() <= 128 && userId.matches('^[a-zA-Z0-9_\\-]+$');
+      allow list: if false;
+      allow create: if (request.auth != null && request.auth.token.email_verified == true && request.auth.uid == userId)
+        && (userId.size() <= 128 && userId.matches('^[a-zA-Z0-9_\\-]+$'))
+        && isValidUserProfile(request.resource.data)
+        && (request.resource.data.tradesCompleted == 0 && request.resource.data.createdAt == request.time && request.resource.data.updatedAt == request.time);
+      allow update: if (request.auth != null && request.auth.token.email_verified == true && request.auth.uid == userId)
+        && (userId.size() <= 128 && userId.matches('^[a-zA-Z0-9_\\-]+$'))
+        && isValidUserProfile(request.resource.data)
+        && (request.resource.data.createdAt == resource.data.createdAt && request.resource.data.tradesCompleted == resource.data.tradesCompleted && request.resource.data.updatedAt == request.time)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'city', 'state', 'bio', 'interest', 'tradePreference', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // 2. Pillar 6: Isolated Private Contact Info (Owner-Only PII)
+    match /users/{userId}/private/{docId} {
+      function isValidPrivateContact(d) {
+        return (
+          d.keys().hasAll(['email', 'whatsapp', 'preferredNeighborhood', 'updatedAt'])
+          && d.keys().hasOnly(['email', 'whatsapp', 'cep', 'preferredNeighborhood', 'updatedAt'])
+        ) && (
+          d.email is string && d.email.size() <= 120
+          && d.whatsapp is string && d.whatsapp.size() <= 24
+          && (!('cep' in d) || (d.cep is string && d.cep.size() <= 12))
+          && d.preferredNeighborhood is string && d.preferredNeighborhood.size() <= 80
+          && d.updatedAt is timestamp
+        );
+      }
+
+      allow get: if request.auth != null && request.auth.uid == userId && docId.size() <= 128 && docId.matches('^[a-zA-Z0-9_\\-]+$');
+      allow list: if false;
+      allow create: if (request.auth != null && request.auth.token.email_verified == true && request.auth.uid == userId && docId == 'contact')
+        && isValidPrivateContact(request.resource.data)
+        && request.resource.data.updatedAt == request.time;
+      allow update: if (request.auth != null && request.auth.token.email_verified == true && request.auth.uid == userId && docId == 'contact')
+        && isValidPrivateContact(request.resource.data)
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['email', 'whatsapp', 'cep', 'preferredNeighborhood', 'updatedAt']);
+      allow delete: if request.auth != null && request.auth.token.email_verified == true && request.auth.uid == userId && docId.size() <= 128;
+    }
+
+    // 3. Used Items & Equipment Catalog (Strictly Trade-Only)
+    match /items/{itemId} {
+      function isValidTradeItem(d) {
+        return (
+          d.keys().hasAll([
+            'ownerId', 'ownerName', 'title', 'description', 'category', 'condition',
+            'wantedInTrade', 'wantedCategories', 'city', 'state', 'imageUrl',
+            'deliveryMode', 'status', 'createdAt', 'updatedAt'
+          ])
+          && d.keys().hasOnly([
+            'ownerId', 'ownerName', 'title', 'description', 'category', 'condition',
+            'wantedInTrade', 'wantedCategories', 'city', 'state', 'imageUrl',
+            'deliveryMode', 'estimatedValue', 'status', 'createdAt', 'updatedAt'
+          ])
+        ) && (
+          d.ownerId is string && d.ownerId.size() >= 1 && d.ownerId.size() <= 128
+          && d.ownerName is string && d.ownerName.size() <= 80
+          && d.title is string && d.title.size() <= 100
+          && d.description is string && d.description.size() <= 1000
+        ) && (
+          d.category in ['ferramentas', 'eletronicos', 'informatica', 'instrumentos', 'esportes', 'casa', 'colecionaveis', 'audio', 'fotografia']
+          && d.condition in ['novo', 'seminovo', 'bom_estado', 'marcas_de_uso', 'para_restauro']
+          && d.deliveryMode in ['uber_entrega', 'trem', 'metro', 'local', 'ponto_referencia', 'presencial', 'envio', 'ambos']
+          && d.status in ['disponivel', 'em_negociacao', 'trocado']
+        ) && (
+          d.wantedInTrade is string && d.wantedInTrade.size() <= 240
+          && d.wantedCategories is list && d.wantedCategories.size() >= 1 && d.wantedCategories.size() <= 4 && d.wantedCategories[0] is string
+          && (!('estimatedValue' in d) || (d.estimatedValue is number && d.estimatedValue >= 0 && d.estimatedValue <= 1000000))
+        ) && (
+          d.city is string && d.city.size() <= 60
+          && d.state is string && d.state.size() == 2
+          && d.imageUrl is string && d.imageUrl.size() <= 180000
+          && d.createdAt is timestamp && d.updatedAt is timestamp
+        );
+      }
+
+      allow get: if itemId.size() <= 128 && itemId.matches('^[a-zA-Z0-9_\\-]+$') && resource != null && resource.data.status in ['disponivel', 'em_negociacao', 'trocado'];
+      allow list: if resource.data.status in ['disponivel', 'em_negociacao']
+        || (request.auth != null && resource.data.ownerId == request.auth.uid)
+        || isAdmin();
+      allow create: if (request.auth != null && request.auth.token.email_verified == true)
+        && (itemId.size() <= 128 && itemId.matches('^[a-zA-Z0-9_\\-]+$'))
+        && isValidTradeItem(request.resource.data)
+        && request.resource.data.ownerId == request.auth.uid
+        && (request.resource.data.status == 'disponivel' && request.resource.data.createdAt == request.time && request.resource.data.updatedAt == request.time);
+      allow update: if (request.auth != null && request.auth.token.email_verified == true)
+        && (itemId.size() <= 128 && itemId.matches('^[a-zA-Z0-9_\\-]+$'))
+        && isValidTradeItem(request.resource.data)
+        && (request.resource.data.ownerId == resource.data.ownerId && request.resource.data.createdAt == resource.data.createdAt && request.resource.data.updatedAt == request.time)
+        && (
+          isAdmin()
+          || (
+            resource.data.ownerId == request.auth.uid
+            && resource.data.status != 'trocado'
+            && (
+              request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                'title', 'description', 'category', 'condition', 'wantedInTrade',
+                'wantedCategories', 'city', 'state', 'imageUrl', 'deliveryMode', 'estimatedValue', 'ownerName', 'updatedAt'
+              ])
+              || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
+            )
+          )
+        );
+      allow delete: if request.auth != null && request.auth.token.email_verified == true
+        && itemId.size() <= 128 && itemId.matches('^[a-zA-Z0-9_\\-]+$')
+        && (
+          isAdmin()
+          || (resource.data.ownerId == request.auth.uid && resource.data.status != 'trocado')
+        );
+    }
+
+    // 4. Trade Proposals (Direct Barter Negotiations — Readable by Participants & Verified Admin)
+    match /proposals/{proposalId} {
+      function isValidTradeProposal(d) {
+        return (
+          d.keys().size() == 14
+          && d.keys().hasOnly([
+            'proposerId', 'proposerName', 'targetItemId', 'targetItemTitle',
+            'targetOwnerId', 'targetOwnerName', 'offeredItemId', 'offeredItemTitle',
+            'offeredItemCondition', 'message', 'meetupPreference', 'status',
+            'createdAt', 'updatedAt'
+          ])
+        ) && (
+          d.proposerId is string && d.proposerId.size() <= 128
+          && d.proposerName is string && d.proposerName.size() <= 80
+          && d.targetItemId is string && d.targetItemId.size() <= 128
+          && d.targetItemTitle is string && d.targetItemTitle.size() <= 100
+        ) && (
+          d.targetOwnerId is string && d.targetOwnerId.size() <= 128
+          && d.targetOwnerName is string && d.targetOwnerName.size() <= 80
+          && d.offeredItemId is string && d.offeredItemId.size() <= 128
+          && d.offeredItemTitle is string && d.offeredItemTitle.size() <= 100
+        ) && (
+          d.offeredItemCondition in ['novo', 'seminovo', 'bom_estado', 'marcas_de_uso', 'para_restauro']
+          && d.message is string && d.message.size() <= 500
+          && d.meetupPreference is string && d.meetupPreference.size() <= 120
+          && d.status in ['pendente', 'aceita', 'recusada', 'cancelada']
+          && d.createdAt is timestamp && d.updatedAt is timestamp
+        );
+      }
+
+      allow get: if request.auth != null && proposalId.size() <= 128 && proposalId.matches('^[a-zA-Z0-9_\\-]+$') && resource != null
+        && (resource.data.proposerId == request.auth.uid || resource.data.targetOwnerId == request.auth.uid || isAdmin());
+      allow list: if request.auth != null
+        && (resource.data.proposerId == request.auth.uid || resource.data.targetOwnerId == request.auth.uid || isAdmin());
+      allow create: if (request.auth != null && request.auth.token.email_verified == true)
+        && (proposalId.size() <= 128 && proposalId.matches('^[a-zA-Z0-9_\\-]+$'))
+        && isValidTradeProposal(request.resource.data)
+        && (
+          request.resource.data.proposerId == request.auth.uid
+          && request.resource.data.targetOwnerId != request.auth.uid
+          && request.resource.data.status == 'pendente'
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.updatedAt == request.time
+        )
+        && (
+          (
+            request.resource.data.targetItemId in [
+              'showcase_camera_35mm', 'showcase_drill_20v', 'showcase_guitar_sunburst',
+              'showcase_bike_gravel', 'showcase_turntable_dd', 'showcase_espresso_inox'
+            ]
+            && request.resource.data.targetOwnerId == 'comunidade_feira'
+          ) || (
+            get(/databases/$(database)/documents/items/$(request.resource.data.targetItemId)).data.ownerId == request.resource.data.targetOwnerId
+          )
+        )
+        && (
+          request.resource.data.offeredItemId == ''
+          || get(/databases/$(database)/documents/items/$(request.resource.data.offeredItemId)).data.ownerId == request.auth.uid
+        );
+      allow update: if (request.auth != null && request.auth.token.email_verified == true)
+        && (proposalId.size() <= 128 && proposalId.matches('^[a-zA-Z0-9_\\-]+$'))
+        && isValidTradeProposal(request.resource.data)
+        && (
+          request.resource.data.proposerId == resource.data.proposerId
+          && request.resource.data.targetOwnerId == resource.data.targetOwnerId
+          && request.resource.data.targetItemId == resource.data.targetItemId
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.updatedAt == request.time
+        )
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
+        && (
+          isAdmin()
+          || (
+            resource.data.status == 'pendente'
+            && (
+              (resource.data.targetOwnerId == request.auth.uid && request.resource.data.status in ['aceita', 'recusada'])
+              || (resource.data.proposerId == request.auth.uid && request.resource.data.status == 'cancelada')
+            )
+          )
+        );
+      allow delete: if false;
+    }
+
+    // 5. Pillar 1: Master Gate subcollection for swap negotiation chat (Participants + Verified Admin read)
+    match /proposals/{proposalId}/messages/{messageId} {
+      function isValidProposalMessage(d) {
+        return (
+          d.keys().size() == 4
+          && d.keys().hasOnly(['senderId', 'senderName', 'text', 'createdAt'])
+        ) && (
+          d.senderId == request.auth.uid
+          && d.senderName is string && d.senderName.size() <= 80
+          && d.text is string && d.text.size() >= 1 && d.text.size() <= 400
+          && d.createdAt is timestamp
+        );
+      }
+
+      allow get: if request.auth != null && proposalId.size() <= 128 && messageId.size() <= 128
+        && (
+          isAdmin()
+          || get(/databases/$(database)/documents/proposals/$(proposalId)).data.proposerId == request.auth.uid
+          || get(/databases/$(database)/documents/proposals/$(proposalId)).data.targetOwnerId == request.auth.uid
+        );
+      allow list: if request.auth != null && proposalId.size() <= 128
+        && (
+          isAdmin()
+          || get(/databases/$(database)/documents/proposals/$(proposalId)).data.proposerId == request.auth.uid
+          || get(/databases/$(database)/documents/proposals/$(proposalId)).data.targetOwnerId == request.auth.uid
+        );
+      allow create: if (request.auth != null && request.auth.token.email_verified == true)
+        && (proposalId.size() <= 128 && messageId.size() <= 128)
+        && isValidProposalMessage(request.resource.data)
+        && request.resource.data.createdAt == request.time
+        && (
+          get(/databases/$(database)/documents/proposals/$(proposalId)).data.proposerId == request.auth.uid
+          || get(/databases/$(database)/documents/proposals/$(proposalId)).data.targetOwnerId == request.auth.uid
+        )
+        && get(/databases/$(database)/documents/proposals/$(proposalId)).data.status in ['pendente', 'aceita'];
+      allow update, delete: if false;
+    }
+  }
+}

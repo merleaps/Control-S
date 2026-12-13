@@ -1,0 +1,6 @@
+{
+  "name": "Feira do Rolo",
+  "description": "Feira do rolo on-line focada exclusivamente em trocas de objetos e equipamentos usados.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

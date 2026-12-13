@@ -1,0 +1,130 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-navy: #1A3147;
+  --color-navy-dark: #122334;
+  --color-ochre: #D49545;
+  --color-rust: #C25B3A;
+  --color-rust-dark: #A64B2E;
+  --color-canvas: #F7F8FA;
+  --color-surface: #FFFFFF;
+  --color-surface-muted: #EEF1F4;
+  --color-ink: #142333;
+  --color-ink-muted: #526273;
+  --color-line: #DFE4EA;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    overflow-x: clip;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    overflow-x: clip;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  button, a, input, select, textarea {
+    outline-color: var(--color-navy);
+    touch-action: manipulation;
+  }
+
+  @media (max-width: 639px) {
+    input:not([type="checkbox"]):not([type="radio"]):not([type="color"]),
+    select,
+    textarea {
+      font-size: 16px;
+    }
+  }
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.souza-arrow-static {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .souza-arrow-animated {
+    display: none;
+  }
+
+  .souza-arrow-static {
+    display: inline;
+  }
+}
+
+:root {
+  --site-primary: #1A3147;
+  --site-primary-dark: #122334;
+  --site-accent: #C25B3A;
+  --site-accent-dark: #A64B2E;
+  --site-canvas: #F7F8FA;
+  --site-surface: #FFFFFF;
+}
+
+/* Dynamic Admin Theme Overrides */
+html[data-custom-theme="true"] .bg-\[\#1A3147\] {
+  background-color: var(--site-primary) !important;
+}
+html[data-custom-theme="true"] .hover\:bg-\[\#122334\]:hover {
+  background-color: var(--site-primary-dark) !important;
+}
+html[data-custom-theme="true"] .text-\[\#1A3147\] {
+  color: var(--site-primary) !important;
+}
+html[data-custom-theme="true"] .border-\[\#1A3147\] {
+  border-color: var(--site-primary) !important;
+}
+html[data-custom-theme="true"] .bg-\[\#C25B3A\] {
+  background-color: var(--site-accent) !important;
+}
+html[data-custom-theme="true"] .hover\:bg-\[\#A64B2E\]:hover {
+  background-color: var(--site-accent-dark) !important;
+}
+html[data-custom-theme="true"] .text-\[\#C25B3A\] {
+  color: var(--site-accent) !important;
+}
+html[data-custom-theme="true"] .border-\[\#C25B3A\] {
+  border-color: var(--site-accent) !important;
+}
+html[data-custom-theme="true"] .bg-\[\#F7F8FA\] {
+  background-color: var(--site-canvas) !important;
+}
+html[data-custom-theme="true"] .bg-white {
+  background-color: var(--site-surface) !important;
+}
+
