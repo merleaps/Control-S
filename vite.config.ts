@@ -15,18 +15,17 @@ export default defineConfig(() => {
       tailwindcss(),
       VitePWA({
         registerType: 'autoUpdate',
-        useCredentials: true,
+        includeManifestIcons: false,
         manifest: {
           id: '/',
           name: 'Control-S — Controle de Gastos',
           short_name: 'Control-S',
           description:
-            'Controle completo de gastos pessoais: Dia a Dia por voz ou texto, Contas do Mês, Despesas por cor, Internet, Imprevistos e Dashboard.',
+            'Controle completo de gastos pessoais: Ganhos, Dia a Dia por voz ou texto, Contas do Mês, Despesas por cor, Internet, Imprevistos e Dashboard.',
           lang: 'pt-BR',
           theme_color: '#1A3147',
           background_color: '#0B111B',
           display: 'standalone',
-          orientation: 'portrait-primary',
           start_url: '/',
           scope: '/',
           categories: ['finance', 'productivity'],
@@ -54,6 +53,11 @@ export default defineConfig(() => {
         workbox: {
           maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
+          globIgnores: [
+            '**/assets/aistudio/image_*.png',
+            '**/assets/aistudio/souza_*.png',
+            '**/assets/aistudio/logo_transparent.png',
+          ],
           navigateFallbackDenylist: [/^\/api\//, /^\/__cookie_check/],
           runtimeCaching: [
             {

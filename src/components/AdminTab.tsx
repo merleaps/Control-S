@@ -1,11 +1,14 @@
 import React, { useState } from 'react';
 import {
   Check,
+  Fingerprint,
   Globe,
+  Lock,
   Moon,
   Palette,
   Plus,
   RotateCcw,
+  ShieldCheck,
   SlidersHorizontal,
   Sparkles,
   Sun,
@@ -25,6 +28,13 @@ interface AdminTabProps {
   config: AdminAppConfig;
   isCloudSynced: boolean;
   totalRecordCount: number;
+  userEmail?: string | null;
+  biometricSupported: boolean;
+  biometricEnabled: boolean;
+  biometricLabel?: string;
+  onEnableBiometric: () => Promise<{ ok: true } | { ok: false; error: string }>;
+  onDisableBiometric: () => void;
+  onLockNow: () => void;
   onUpdateConfig: (updater: (prev: AdminAppConfig) => AdminAppConfig) => void;
   onResetConfig: () => void;
   onResetAllRecords: () => Promise<void>;
@@ -127,6 +137,13 @@ export const AdminTab: React.FC<AdminTabProps> = ({
   config,
   isCloudSynced,
   totalRecordCount,
+  userEmail,
+  biometricSupported,
+  biometricEnabled,
+  biometricLabel,
+  onEnableBiometric,
+  onDisableBiometric,
+  onLockNow,
   onUpdateConfig,
   onResetConfig,
   onResetAllRecords,
@@ -148,8 +165,36 @@ export const AdminTab: React.FC<AdminTabProps> = ({
   const [confirmWipeRecords, setConfirmWipeRecords] = useState(false);
   const [wipingRecords, setWipingRecords] = useState(false);
   const [wipedSuccess, setWipedSuccess] = useState(false);
+  const [bioBusy, setBioBusy] = useState(false);
+  const [bioMessage, setBioMessage] = useState<{ type: 'ok' | 'error'; text: string } | null>(null);
 
   const isDark = config.themeMode === 'dark';
+
+  const handleToggleBiometric = async () => {
+    setBioMessage(null);
+    if (biometricEnabled) {
+      onDisableBiometric();
+      setBioMessage({
+        type: 'ok',
+        text: 'Desbloqueio por biometria desativado neste aparelho.',
+      });
+      return;
+    }
+    setBioBusy(true);
+    try {
+      const res = await onEnableBiometric();
+      if (res.ok) {
+        setBioMessage({
+          type: 'ok',
+          text: 'Biometria ativada! Nas próximas aberturas do Control-S, será solicitada sua digital ou Face ID.',
+        });
+      } else {
+        setBioMessage({ type: 'error', text: res.error });
+      }
+    } finally {
+      setBioBusy(false);
+    }
+  };
 
   const handleConfirmWipeRecords = async () => {
     setWipingRecords(true);
@@ -304,6 +349,68 @@ export const AdminTab: React.FC<AdminTabProps> = ({
             Dark
           </button>
         </div>
+      </div>
+
+      {/* Section 0: Security & Biometric Unlock */}
+      <div className="bg-white border border-[#DFE4EA] rounded-xl p-4 sm:p-5 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start gap-2.5">
+            <ShieldCheck className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
+            <div>
+              <h3 className="text-sm font-bold text-[#142333]">Segurança e Biometria</h3>
+              <p className="text-xs text-[#526273] mt-0.5">
+                {userEmail
+                  ? `Conta protegida: ${userEmail}. `
+                  : ''}
+                {biometricSupported
+                  ? 'Este aparelho possui leitor biométrico compatível (digital, Face ID ou Windows Hello).'
+                  : 'Este navegador ou dispositivo não informou um leitor biométrico disponível.'}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {biometricEnabled && (
+              <button
+                type="button"
+                onClick={onLockNow}
+                className="min-h-[42px] px-3.5 rounded-lg border border-[#DFE4EA] hover:bg-[#F8FAFC] text-xs font-semibold text-[#142333] inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Lock className="w-3.5 h-3.5" />
+                Bloquear agora
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={!biometricSupported || bioBusy}
+              onClick={handleToggleBiometric}
+              className={`min-h-[42px] px-4 rounded-lg text-xs font-bold inline-flex items-center gap-2 transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
+                biometricEnabled
+                  ? 'border border-red-200 bg-red-50 text-red-700 hover:bg-red-100'
+                  : 'bg-[#1A3147] hover:bg-[#122334] text-white'
+              }`}
+            >
+              <Fingerprint className="w-4 h-4" />
+              {bioBusy
+                ? 'Validando biometria...'
+                : biometricEnabled
+                  ? `Desativar ${biometricLabel || 'Biometria'}`
+                  : 'Ativar Biometria'}
+            </button>
+          </div>
+        </div>
+
+        {bioMessage && (
+          <p
+            className={`text-xs font-medium px-3 py-2 rounded-lg border ${
+              bioMessage.type === 'ok'
+                ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                : 'bg-red-50 border-red-200 text-red-700'
+            }`}
+          >
+            {bioMessage.text}
+          </p>
+        )}
       </div>
 
       {/* Section 1: Ready-to-Use Theme Presets */}

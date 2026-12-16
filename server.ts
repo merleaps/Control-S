@@ -307,6 +307,195 @@ Extraia os campos estruturados:
     }
   });
 
+  app.post('/api/import-statement', async (req, res) => {
+    try {
+      const body = (req.body ?? {}) as {
+        fileBase64?: string;
+        mimeType?: string;
+        customCategories?: CustomCategoryCandidate[];
+        todayDate?: string;
+      };
+      const todayDate =
+        typeof body.todayDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.todayDate)
+          ? body.todayDate
+          : new Date().toISOString().slice(0, 10);
+
+      if (typeof body.fileBase64 !== 'string' || body.fileBase64.length === 0) {
+        return res.status(400).json({ error: 'Arquivo não enviado.' });
+      }
+      if (body.fileBase64.length > 14_000_000) {
+        return res.status(400).json({
+          error: 'Arquivo muito grande (limite ~10 MB). Tente exportar em CSV ou enviar um print menor.',
+        });
+      }
+
+      const rawMime = (body.mimeType ?? '').split(';')[0].trim().toLowerCase();
+      const mimeType = rawMime === 'image/jpg' ? 'image/jpeg' : rawMime;
+      const allowedMimes = new Set([
+        'application/pdf',
+        'image/png',
+        'image/jpeg',
+        'image/webp',
+      ]);
+      if (!allowedMimes.has(mimeType)) {
+        return res.status(400).json({
+          error: 'Formato não suportado para leitura por IA. Envie PDF, PNG, JPG ou WebP.',
+        });
+      }
+
+      const validCustomCategories = Array.isArray(body.customCategories)
+        ? body.customCategories
+            .slice(0, 12)
+            .filter(
+              (c): c is CustomCategoryCandidate =>
+                Boolean(c) &&
+                typeof c.code === 'string' &&
+                /^[a-z0-9_]{2,32}$/.test(c.code) &&
+                typeof c.label === 'string' &&
+                c.label.trim().length > 0
+            )
+        : [];
+
+      const allowedCategoryCodes =
+        validCustomCategories.length > 0
+          ? Array.from(new Set(validCustomCategories.map((c) => c.code)))
+          : ['vermelho', 'amarelo', 'azul', 'azul_claro', 'marrom', 'verde'];
+
+      const ai = getAiClient();
+      const prompt = `Você é um extrator financeiro especialista em faturas de cartão, extratos bancários e comprovantes Pix/débito de bancos brasileiros (Nubank, Itaú, Bradesco, Banco do Brasil, Santander, Caixa, Inter, C6 Bank, Mercado Pago, PicPay, BTG, XP, Sicredi, Sicoob e outros).
+Data de referência (hoje): ${todayDate}.
+
+Analise o arquivo enviado (PDF de fatura/extrato bancário ou print/comprovante) e extraia SOMENTE os GASTOS/DESPESAS (saídas de dinheiro e compras no cartão).
+IGNORE completamente:
+- Pagamentos da própria fatura ("Pagamento recebido", "Pagamento de fatura")
+- Entradas / Pix recebidos / salário / rendimentos / resgates de aplicação / caixinha / RDB / CDB
+- Estornos ou créditos negativos
+- Linhas de resumo, saldo anterior, saldo final ou total da fatura
+
+Para cada gasto encontrado, retorne:
+- date: data no formato YYYY-MM-DD (se faltar o ano na linha da fatura, use o ano da fatura ou de ${todayDate}).
+- description: nome limpo e curto do estabelecimento ou gasto (ex.: "Supermercado Extra", "Shopee", "Padaria Central").
+- amount: valor numérico positivo em reais (ex.: 45.90).
+- suggestedTab: escolha a melhor aba entre: "dia_a_dia", "contas_mes", "despesa", "internet", "imprevistos".
+- despesaCategory: um dos códigos (${allowedCategoryCodes.map((c) => `"${c}"`).join(', ')}).
+- storeName: nome da loja online se suggestedTab = "internet" (ex.: "Shopee", "Mercado Livre"), ou "".
+- notes: observação curta (ex.: "Parcela 2/5" ou "Comprovante bancário"), ou "".`;
+
+      const response = await withTransientRetry(() =>
+        ai.models.generateContent({
+          model: 'gemini-4-hydrogen',
+          contents: {
+            parts: [
+              {
+                inlineData: {
+                  mimeType,
+                  data: body.fileBase64 as string,
+                },
+              },
+              { text: prompt },
+            ],
+          },
+          config: {
+            thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: Type.OBJECT,
+              properties: {
+                transactions: {
+                  type: Type.ARRAY,
+                  items: {
+                    type: Type.OBJECT,
+                    properties: {
+                      date: { type: Type.STRING },
+                      description: { type: Type.STRING },
+                      amount: { type: Type.NUMBER },
+                      suggestedTab: {
+                        type: Type.STRING,
+                        enum: ['dia_a_dia', 'contas_mes', 'despesa', 'internet', 'imprevistos'],
+                      },
+                      despesaCategory: {
+                        type: Type.STRING,
+                        enum: allowedCategoryCodes,
+                      },
+                      storeName: { type: Type.STRING },
+                      notes: { type: Type.STRING },
+                    },
+                    required: [
+                      'date',
+                      'description',
+                      'amount',
+                      'suggestedTab',
+                      'despesaCategory',
+                      'storeName',
+                      'notes',
+                    ],
+                  },
+                },
+              },
+              required: ['transactions'],
+            },
+          },
+        })
+      );
+
+      const rawJson = (response.text ?? '{}').trim();
+      const parsed = JSON.parse(rawJson) as {
+        transactions?: Array<{
+          date?: string;
+          description?: string;
+          amount?: number;
+          suggestedTab?: string;
+          despesaCategory?: string;
+          storeName?: string;
+          notes?: string;
+        }>;
+      };
+
+      const allowedTabs = new Set(['dia_a_dia', 'contas_mes', 'despesa', 'internet', 'imprevistos']);
+      const allowedCats = new Set(allowedCategoryCodes);
+      const fallbackCat = allowedCats.has('verde') ? 'verde' : (allowedCategoryCodes[0] ?? 'verde');
+
+      const transactions = (Array.isArray(parsed.transactions) ? parsed.transactions : [])
+        .slice(0, 150)
+        .map((t, idx) => {
+          const amount =
+            typeof t.amount === 'number' && Number.isFinite(t.amount) && t.amount > 0
+              ? Math.round(t.amount * 100) / 100
+              : 0;
+          const date =
+            typeof t.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(t.date) ? t.date : todayDate;
+          const description = typeof t.description === 'string' ? t.description.trim().slice(0, 120) : '';
+          const suggestedTab =
+            typeof t.suggestedTab === 'string' && allowedTabs.has(t.suggestedTab)
+              ? t.suggestedTab
+              : 'dia_a_dia';
+          const despesaCategory =
+            typeof t.despesaCategory === 'string' && allowedCats.has(t.despesaCategory)
+              ? t.despesaCategory
+              : fallbackCat;
+
+          return {
+            id: `bank_ai_${idx}_${date}_${Math.round(amount * 100)}`,
+            date,
+            description,
+            amount,
+            suggestedTab,
+            despesaCategory,
+            storeName: typeof t.storeName === 'string' ? t.storeName.trim().slice(0, 60) : '',
+            notes: typeof t.notes === 'string' ? t.notes.trim().slice(0, 180) : 'Importado do banco',
+          };
+        })
+        .filter((t) => t.description.length > 0 && t.amount >= 0.01);
+
+      return res.json({ transactions });
+    } catch (error) {
+      console.error('[import-statement] error:', error);
+      const message =
+        error instanceof Error ? error.message : 'Erro ao ler o arquivo bancário.';
+      return res.status(500).json({ error: message });
+    }
+  });
+
   if (process.env.NODE_ENV !== 'production') {
     const vite = await createViteServer({
       server: { middlewareMode: true },

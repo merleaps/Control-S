@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   CalendarCheck2,
@@ -6,9 +6,11 @@ import {
   ChevronRight,
   Cloud,
   Coffee,
+  Fingerprint,
   Globe,
+  Landmark,
   LayoutDashboard,
-  LogIn,
+  Lock,
   LogOut,
   Moon,
   ShoppingBag,
@@ -19,10 +21,19 @@ import {
 import { ExpenseTab } from './types/expenses';
 import { getTabLabel } from './types/adminConfig';
 import { formatMonthLabel, getCurrentMonthKey, shiftMonthKey } from './lib/format';
+import { auth } from './lib/firebase';
+import {
+  disableBiometricForUser,
+  getBiometricStatusForUser,
+  isBiometricSupported,
+  registerBiometricForUser,
+  verifyBiometricForUser,
+} from './lib/biometricAuth';
 import { useExpenseStore } from './lib/expenseStore';
 import { useAdminConfig } from './lib/adminStore';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { ControlSLogo } from './components/ControlSLogo';
+import { LoginScreen } from './components/LoginScreen';
 import { DashboardTab } from './components/DashboardTab';
 import { GanhosTab } from './components/GanhosTab';
 import { DiaADiaTab } from './components/DiaADiaTab';
@@ -31,6 +42,7 @@ import { DespesaTab } from './components/DespesaTab';
 import { InternetTab } from './components/InternetTab';
 import { ImprevistosTab } from './components/ImprevistosTab';
 import { AdminTab } from './components/AdminTab';
+import { ImportarNubankModal } from './components/ImportarNubankModal';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { OfflineIndicator } from './components/OfflineIndicator';
 
@@ -97,9 +109,125 @@ const CORE_TABS: TabConfig[] = [
 function ExpenseTrackerShell() {
   const [activeTab, setActiveTab] = useState<ExpenseTab>('dashboard');
   const [selectedMonth, setSelectedMonth] = useState<string>(getCurrentMonthKey());
+  const [nubankModalOpen, setNubankModalOpen] = useState(false);
+  const [biometricSupported, setBiometricSupported] = useState(false);
+  const [biometricVersion, setBiometricVersion] = useState(0);
+  const [unlockedUid, setUnlockedUid] = useState<string | null>(null);
+  const [sidebarBioMsg, setSidebarBioMsg] = useState<string | null>(null);
+
   const store = useExpenseStore();
-  const admin = useAdminConfig(store.user);
+  const verifiedUser = store.user && store.isEmailVerified ? store.user : null;
+  const admin = useAdminConfig(verifiedUser);
   const isDark = admin.config.themeMode === 'dark';
+
+  useEffect(() => {
+    let active = true;
+    isBiometricSupported().then((ok) => {
+      if (active) setBiometricSupported(ok);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const biometricRecord = useMemo(() => {
+    void biometricVersion;
+    return store.user ? getBiometricStatusForUser(store.user.uid) : null;
+  }, [store.user, biometricVersion]);
+
+  const handleLoginWithEmail = useCallback(
+    async (email: string, password: string): Promise<boolean> => {
+      const ok = await store.loginWithEmail(email, password);
+      if (ok && auth.currentUser) {
+        setUnlockedUid(auth.currentUser.uid);
+      }
+      return ok;
+    },
+    [store]
+  );
+
+  const handleRegisterWithEmail = useCallback(
+    async (name: string, email: string, password: string): Promise<boolean> => {
+      const ok = await store.registerWithEmail(name, email, password);
+      if (ok && auth.currentUser) {
+        setUnlockedUid(auth.currentUser.uid);
+      }
+      return ok;
+    },
+    [store]
+  );
+
+  const handleLoginWithGoogle = useCallback(async (): Promise<boolean> => {
+    const ok = await store.loginWithGoogle();
+    if (ok && auth.currentUser) {
+      setUnlockedUid(auth.currentUser.uid);
+    }
+    return ok;
+  }, [store]);
+
+  const handleRefreshVerification = useCallback(async (): Promise<boolean> => {
+    const ok = await store.refreshEmailVerification();
+    if (ok && auth.currentUser) {
+      setUnlockedUid(auth.currentUser.uid);
+    }
+    return ok;
+  }, [store]);
+
+  const handleVerifyBiometric = useCallback(async () => {
+    if (!store.user) {
+      return { ok: false as const, error: 'Sessão não encontrada. Faça login novamente.' };
+    }
+    const res = await verifyBiometricForUser(store.user.uid);
+    if (res.ok) {
+      setUnlockedUid(store.user.uid);
+    } else {
+      setBiometricVersion((v) => v + 1);
+    }
+    return res;
+  }, [store.user]);
+
+  const handleEnableBiometric = useCallback(async () => {
+    if (!store.user) {
+      return { ok: false as const, error: 'Entre na sua conta para ativar a biometria.' };
+    }
+    const res = await registerBiometricForUser({
+      uid: store.user.uid,
+      email: store.user.email || '',
+      displayName: store.user.displayName,
+    });
+    if (res.ok) {
+      setUnlockedUid(store.user.uid);
+      setBiometricVersion((v) => v + 1);
+    }
+    return res;
+  }, [store.user]);
+
+  const handleDisableBiometric = useCallback(() => {
+    if (!store.user) return;
+    disableBiometricForUser(store.user.uid);
+    setBiometricVersion((v) => v + 1);
+  }, [store.user]);
+
+  const handleLockNow = useCallback(() => {
+    setUnlockedUid(null);
+  }, []);
+
+  const handleLogout = useCallback(async () => {
+    setUnlockedUid(null);
+    setSidebarBioMsg(null);
+    await store.logout();
+  }, [store]);
+
+  const handleSidebarEnableBiometric = async () => {
+    setSidebarBioMsg(null);
+    const res = await handleEnableBiometric();
+    if (res.ok) {
+      setSidebarBioMsg('Biometria ativada neste aparelho!');
+      window.setTimeout(() => setSidebarBioMsg(null), 4000);
+    } else {
+      setSidebarBioMsg(res.error);
+    }
+  };
 
   const toggleThemeMode = () => {
     admin.updateConfig((prev) => ({
@@ -107,6 +235,85 @@ function ExpenseTrackerShell() {
       themeMode: prev.themeMode === 'dark' ? 'light' : 'dark',
     }));
   };
+
+  // Security Gate 1: Wait for Firebase Auth initialization
+  if (!store.authReady) {
+    return (
+      <div className="min-h-screen bg-[#F7F8FA] text-[#142333] flex flex-col items-center justify-center p-6 gap-4">
+        <ControlSLogo showSubtitle subtitle={admin.config.subtitle} />
+        <p className="text-xs font-semibold text-[#526273]">Verificando acesso seguro...</p>
+      </div>
+    );
+  }
+
+  // Security Gate 2: Require Sign-in, Email Verification, or Biometric Unlock
+  if (!store.user) {
+    return (
+      <LoginScreen
+        mode="auth"
+        subtitle={admin.config.subtitle}
+        authError={store.authError}
+        biometricSupported={biometricSupported}
+        onClearError={store.clearAuthError}
+        onLoginWithEmail={handleLoginWithEmail}
+        onRegisterWithEmail={handleRegisterWithEmail}
+        onLoginWithGoogle={handleLoginWithGoogle}
+        onSendPasswordReset={store.sendPasswordReset}
+        onResendVerification={store.resendVerificationEmail}
+        onRefreshVerification={handleRefreshVerification}
+        onVerifyBiometric={handleVerifyBiometric}
+        onUnlockWithPassword={handleLoginWithEmail}
+        onLogout={handleLogout}
+      />
+    );
+  }
+
+  if (!store.isEmailVerified) {
+    return (
+      <LoginScreen
+        mode="verify_email"
+        userEmail={store.user.email}
+        userDisplayName={store.user.displayName}
+        subtitle={admin.config.subtitle}
+        authError={store.authError}
+        biometricSupported={biometricSupported}
+        onClearError={store.clearAuthError}
+        onLoginWithEmail={handleLoginWithEmail}
+        onRegisterWithEmail={handleRegisterWithEmail}
+        onLoginWithGoogle={handleLoginWithGoogle}
+        onSendPasswordReset={store.sendPasswordReset}
+        onResendVerification={store.resendVerificationEmail}
+        onRefreshVerification={handleRefreshVerification}
+        onVerifyBiometric={handleVerifyBiometric}
+        onUnlockWithPassword={handleLoginWithEmail}
+        onLogout={handleLogout}
+      />
+    );
+  }
+
+  if (biometricRecord && unlockedUid !== store.user.uid) {
+    return (
+      <LoginScreen
+        mode="biometric_lock"
+        userEmail={store.user.email}
+        userDisplayName={store.user.displayName}
+        subtitle={admin.config.subtitle}
+        authError={store.authError}
+        biometricSupported={biometricSupported}
+        biometricLabel={biometricRecord.label}
+        onClearError={store.clearAuthError}
+        onLoginWithEmail={handleLoginWithEmail}
+        onRegisterWithEmail={handleRegisterWithEmail}
+        onLoginWithGoogle={handleLoginWithGoogle}
+        onSendPasswordReset={store.sendPasswordReset}
+        onResendVerification={store.resendVerificationEmail}
+        onRefreshVerification={handleRefreshVerification}
+        onVerifyBiometric={handleVerifyBiometric}
+        onUnlockWithPassword={handleLoginWithEmail}
+        onLogout={handleLogout}
+      />
+    );
+  }
 
   const activeCoreConfig = CORE_TABS.find((t) => t.id === activeTab);
   const currentTitle =
@@ -119,7 +326,7 @@ function ExpenseTrackerShell() {
         : 'Painel';
   const currentSubtitle =
     activeTab === 'admin'
-      ? 'Edite cores, ative o tema Dark, renomeie abas e adicione novas opções em toda a aplicação'
+      ? 'Edite cores, ative o tema Dark, renomeie abas e configure a segurança biométrica'
       : activeCoreConfig?.subtitle ?? '';
 
   return (
@@ -166,6 +373,15 @@ function ExpenseTrackerShell() {
           <div className="pt-3 mt-3 border-t border-[#EEF1F4] space-y-1">
             <button
               type="button"
+              onClick={() => setNubankModalOpen(true)}
+              className="w-full min-h-[42px] px-3.5 py-2 rounded-xl bg-[#1A3147] hover:bg-[#122334] text-white text-xs font-bold flex items-center gap-2.5 transition-colors cursor-pointer mb-1.5"
+            >
+              <Landmark className="w-4 h-4 shrink-0" />
+              <span className="truncate">Importar Banco</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => setActiveTab('admin')}
               className={`w-full min-h-[44px] px-3.5 py-2.5 rounded-xl text-sm font-semibold flex items-center gap-3 transition-colors cursor-pointer ${
                 activeTab === 'admin'
@@ -198,59 +414,67 @@ function ExpenseTrackerShell() {
           </div>
         </nav>
 
-        {/* Account & Cloud Sync Footer */}
+        {/* Account, Security & Cloud Sync Footer */}
         <div className="p-4 border-t border-[#DFE4EA] space-y-2.5">
-          {store.user ? (
-            <div className="space-y-2">
-              <div className="flex items-center gap-2.5">
-                {store.user.photoURL ? (
-                  <img
-                    src={store.user.photoURL}
-                    alt={store.user.displayName || 'Usuário'}
-                    className="w-8 h-8 rounded-full border border-[#DFE4EA] shrink-0"
-                    referrerPolicy="no-referrer"
-                  />
-                ) : (
-                  <div className="w-8 h-8 rounded-full bg-[#EEF1F4] text-[#1A3147] flex items-center justify-center text-xs font-bold shrink-0">
-                    {(store.user.displayName || store.user.email || 'U')[0].toUpperCase()}
-                  </div>
-                )}
-                <div className="min-w-0">
-                  <p className="text-xs font-bold text-[#142333] truncate">
-                    {store.user.displayName || 'Conta Google'}
-                  </p>
-                  <p className="text-[11px] text-emerald-700 flex items-center gap-1">
-                    <Cloud className="w-3 h-3" /> Salvo na nuvem
-                  </p>
+          <div className="space-y-2">
+            <div className="flex items-center gap-2.5">
+              {store.user.photoURL ? (
+                <img
+                  src={store.user.photoURL}
+                  alt={store.user.displayName || 'Usuário'}
+                  className="w-8 h-8 rounded-full border border-[#DFE4EA] shrink-0"
+                  referrerPolicy="no-referrer"
+                />
+              ) : (
+                <div className="w-8 h-8 rounded-full bg-[#EEF1F4] text-[#1A3147] flex items-center justify-center text-xs font-bold shrink-0">
+                  {(store.user.displayName || store.user.email || 'U')[0].toUpperCase()}
                 </div>
-              </div>
-              <button
-                type="button"
-                onClick={store.logout}
-                className="w-full min-h-[38px] px-3 py-1.5 rounded-lg border border-[#DFE4EA] text-xs font-semibold text-[#526273] hover:text-[#142333] hover:bg-[#F8FAFC] inline-flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                <LogOut className="w-3.5 h-3.5" />
-                Sair da conta
-              </button>
-            </div>
-          ) : (
-            <div className="space-y-2">
-              <p className="text-[11px] text-[#526273] leading-relaxed">
-                Dados salvos neste aparelho. Entre com Google para sincronizar entre celular e computador.
-              </p>
-              <button
-                type="button"
-                onClick={store.loginWithGoogle}
-                className="w-full min-h-[40px] px-3 py-2 rounded-lg bg-[#EEF1F4] hover:bg-[#DFE4EA] text-[#142333] text-xs font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
-              >
-                <LogIn className="w-3.5 h-3.5" />
-                Entrar com Google
-              </button>
-              {store.authError && (
-                <p className="text-[11px] text-red-600">{store.authError}</p>
               )}
+              <div className="min-w-0">
+                <p className="text-xs font-bold text-[#142333] truncate">
+                  {store.user.displayName || store.user.email || 'Minha Conta'}
+                </p>
+                <p className="text-[11px] text-emerald-700 flex items-center gap-1">
+                  <Cloud className="w-3 h-3" /> Protegido na nuvem
+                </p>
+              </div>
             </div>
-          )}
+
+            {biometricRecord ? (
+              <button
+                type="button"
+                onClick={handleLockNow}
+                className="w-full min-h-[38px] px-3 py-1.5 rounded-lg bg-[#EEF1F4] hover:bg-[#DFE4EA] text-xs font-semibold text-[#142333] inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Lock className="w-3.5 h-3.5" />
+                Bloquear aplicativo
+              </button>
+            ) : (
+              biometricSupported && (
+                <button
+                  type="button"
+                  onClick={handleSidebarEnableBiometric}
+                  className="w-full min-h-[38px] px-3 py-1.5 rounded-lg bg-[#EEF1F4] hover:bg-[#DFE4EA] text-xs font-semibold text-[#142333] inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <Fingerprint className="w-3.5 h-3.5" />
+                  Ativar biometria
+                </button>
+              )
+            )}
+
+            {sidebarBioMsg && (
+              <p className="text-[11px] text-[#526273] leading-snug">{sidebarBioMsg}</p>
+            )}
+
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="w-full min-h-[38px] px-3 py-1.5 rounded-lg border border-[#DFE4EA] text-xs font-semibold text-[#526273] hover:text-[#142333] hover:bg-[#F8FAFC] inline-flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              Sair da conta
+            </button>
+          </div>
         </div>
       </aside>
 
@@ -338,29 +562,29 @@ function ExpenseTrackerShell() {
                 <span className="hidden sm:inline">Admin</span>
               </button>
 
-              {/* Mobile Google Sync Action */}
-              <div className="lg:hidden">
-                {store.user ? (
+              {/* Mobile Security Lock & Logout Actions */}
+              <div className="lg:hidden flex items-center gap-1.5">
+                {biometricRecord && (
                   <button
                     type="button"
-                    onClick={store.logout}
-                    title="Sair da conta Google"
-                    className="min-h-[38px] px-2.5 rounded-lg border border-[#DFE4EA] bg-white text-xs font-semibold text-[#142333] inline-flex items-center gap-1.5 cursor-pointer"
+                    onClick={handleLockNow}
+                    title="Bloquear aplicativo com biometria"
+                    aria-label="Bloquear aplicativo"
+                    className="min-h-[38px] min-w-[38px] px-2 rounded-lg border border-[#DFE4EA] bg-white text-[#142333] inline-flex items-center justify-center cursor-pointer"
                   >
-                    <Cloud className="w-3.5 h-3.5 text-emerald-600" />
-                    <span className="hidden sm:inline">Sair</span>
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={store.loginWithGoogle}
-                    title="Entrar com Google para sincronizar"
-                    className="min-h-[38px] px-2.5 rounded-lg bg-[#1A3147] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <LogIn className="w-3.5 h-3.5" />
-                    <span className="hidden sm:inline">Entrar</span>
+                    <Lock className="w-4 h-4" />
                   </button>
                 )}
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  title="Sair da conta"
+                  aria-label="Sair da conta"
+                  className="min-h-[38px] px-2.5 rounded-lg border border-[#DFE4EA] bg-white text-xs font-semibold text-[#142333] inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <LogOut className="w-3.5 h-3.5 text-[#526273]" />
+                  <span className="hidden sm:inline">Sair</span>
+                </button>
               </div>
             </div>
           </div>
@@ -379,6 +603,7 @@ function ExpenseTrackerShell() {
               onNavigateTab={setActiveTab}
               onLoadSampleData={store.loadSampleData}
               onResetAllRecords={store.resetAllRecords}
+              onOpenNubankImport={() => setNubankModalOpen(true)}
             />
           )}
 
@@ -456,6 +681,13 @@ function ExpenseTrackerShell() {
               config={admin.config}
               isCloudSynced={Boolean(store.user)}
               totalRecordCount={store.totalRecordCount}
+              userEmail={store.user.email}
+              biometricSupported={biometricSupported}
+              biometricEnabled={Boolean(biometricRecord)}
+              biometricLabel={biometricRecord?.label}
+              onEnableBiometric={handleEnableBiometric}
+              onDisableBiometric={handleDisableBiometric}
+              onLockNow={handleLockNow}
               onUpdateConfig={admin.updateConfig}
               onResetConfig={admin.resetConfig}
               onResetAllRecords={store.resetAllRecords}
@@ -500,6 +732,21 @@ function ExpenseTrackerShell() {
           })}
         </div>
       </nav>
+
+      {/* Nubank Statement / Bill / Screenshot Importer Modal */}
+      <ImportarNubankModal
+        open={nubankModalOpen}
+        onClose={() => setNubankModalOpen(false)}
+        data={store.data}
+        tabLabels={admin.config.tabLabels}
+        despesaCategories={admin.config.despesaCategories}
+        onAddDailyExpense={store.addDailyExpense}
+        onAddMonthlyBill={store.addMonthlyBill}
+        onAddDespesaEntry={store.addDespesaEntry}
+        onAddInternetCompany={store.addInternetCompany}
+        onAddInternetPurchase={store.addInternetPurchase}
+        onAddUnplannedExpense={store.addUnplannedExpense}
+      />
 
       {/* Non-intrusive offline indicator for PWA mode */}
       <OfflineIndicator />

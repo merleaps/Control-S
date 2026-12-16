@@ -17,6 +17,7 @@ import {
 import {
   ArrowDownRight,
   ArrowUpRight,
+  Landmark,
   Minus,
   RotateCcw,
   Sparkles,
@@ -49,6 +50,7 @@ interface DashboardTabProps {
   onNavigateTab: (tab: ExpenseTab) => void;
   onLoadSampleData: () => void;
   onResetAllRecords: () => Promise<void>;
+  onOpenNubankImport: () => void;
 }
 
 const MODULE_COLORS = {
@@ -130,6 +132,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   onNavigateTab,
   onLoadSampleData,
   onResetAllRecords,
+  onOpenNubankImport,
 }) => {
   const [confirmReset, setConfirmReset] = useState(false);
   const [resetting, setResetting] = useState(false);
@@ -362,6 +365,31 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
 
   return (
     <div className="space-y-6">
+      {/* Quick Bank Import Action Bar */}
+      <div className="bg-white border border-[#DFE4EA] rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <span className="w-10 h-10 rounded-xl bg-[#1A3147] text-white inline-flex items-center justify-center shrink-0">
+            <Landmark className="w-5 h-5" />
+          </span>
+          <div className="min-w-0">
+            <h2 className="text-sm font-bold text-[#142333] leading-tight">
+              Importar Banco (Extrato ou Fatura)
+            </h2>
+            <p className="text-xs text-[#526273] mt-0.5">
+              Envie fatura ou extrato de qualquer banco (CSV, OFX, PDF ou print do Pix) — os gastos são separados automaticamente sem duplicar.
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={onOpenNubankImport}
+          className="min-h-[42px] px-4 py-2 rounded-lg bg-[#1A3147] hover:bg-[#122334] text-white text-xs font-bold inline-flex items-center justify-center gap-2 shrink-0 cursor-pointer transition-colors"
+        >
+          <Landmark className="w-4 h-4" />
+          Importar Banco
+        </button>
+      </div>
+
       {isCompletelyEmpty && isLocalMode && (
         <div className="bg-white border border-[#DFE4EA] rounded-xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">

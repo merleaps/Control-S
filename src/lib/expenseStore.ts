@@ -1,9 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   User,
+  createUserWithEmailAndPassword,
   onAuthStateChanged,
+  sendEmailVerification,
+  sendPasswordResetEmail,
+  signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
+  updateProfile,
 } from 'firebase/auth';
 import {
   Timestamp,
@@ -58,6 +63,37 @@ const EMPTY_DATASET: ExpenseDataset = {
 
 function makeLocalId(prefix: string): string {
   return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function mapFirebaseAuthError(err: unknown): string {
+  const code =
+    typeof err === 'object' && err !== null && 'code' in err
+      ? String((err as { code?: unknown }).code ?? '')
+      : '';
+  switch (code) {
+    case 'auth/invalid-credential':
+    case 'auth/wrong-password':
+    case 'auth/user-not-found':
+      return 'E-mail ou senha incorretos. Confira os dados e tente novamente.';
+    case 'auth/email-already-in-use':
+      return 'Este e-mail já possui uma conta cadastrada. Faça login ou recupere a senha.';
+    case 'auth/weak-password':
+      return 'A senha precisa ter pelo menos 6 caracteres.';
+    case 'auth/invalid-email':
+      return 'Digite um endereço de e-mail válido.';
+    case 'auth/too-many-requests':
+      return 'Muitas tentativas em sequência. Aguarde alguns instantes e tente novamente.';
+    case 'auth/operation-not-allowed':
+      return 'O login com E-mail e Senha ainda precisa ser ativado no Console do Firebase (Authentication → Sign-in method → E-mail/senha).';
+    case 'auth/popup-closed-by-user':
+      return 'Login com Google cancelado.';
+    case 'auth/unauthorized-domain':
+      return 'Este domínio ainda não foi autorizado no Firebase Authentication.';
+    case 'auth/network-request-failed':
+      return 'Sem conexão com a internet. Verifique sua rede e tente novamente.';
+    default:
+      return err instanceof Error ? err.message : 'Não foi possível concluir a autenticação.';
+  }
 }
 
 function toMs(val: unknown): number {
@@ -180,6 +216,7 @@ export function buildSampleDataset(ownerId: string): ExpenseDataset {
 
 export function useExpenseStore() {
   const [user, setUser] = useState<User | null>(null);
+  const [isEmailVerified, setIsEmailVerified] = useState(false);
   const [authReady, setAuthReady] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [syncing, setSyncing] = useState(false);
@@ -188,6 +225,7 @@ export function useExpenseStore() {
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (firebaseUser) => {
       setUser(firebaseUser);
+      setIsEmailVerified(Boolean(firebaseUser?.emailVerified));
       setAuthReady(true);
       if (!firebaseUser) {
         setData(loadLocalDataset());
@@ -203,9 +241,9 @@ export function useExpenseStore() {
     }
   }, [authReady, user, data]);
 
-  // Real-time Firestore subscriptions when authenticated
+  // Real-time Firestore subscriptions when authenticated and verified
   useEffect(() => {
-    if (!user) return;
+    if (!user || !isEmailVerified) return;
     setSyncing(true);
     const uid = user.uid;
 
@@ -421,20 +459,118 @@ export function useExpenseStore() {
       unsubUnplanned();
       unsubIncomes();
     };
-  }, [user]);
+  }, [user, isEmailVerified]);
 
-  const loginWithGoogle = useCallback(async () => {
+  const loginWithGoogle = useCallback(async (): Promise<boolean> => {
     setAuthError(null);
     try {
       await signInWithPopup(auth, googleProvider);
+      return true;
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Não foi possível entrar com Google.';
-      setAuthError(msg);
+      setAuthError(mapFirebaseAuthError(err));
+      return false;
+    }
+  }, []);
+
+  const loginWithEmail = useCallback(async (email: string, password: string): Promise<boolean> => {
+    setAuthError(null);
+    const cleanEmail = email.trim();
+    if (!cleanEmail || !password) {
+      setAuthError('Preencha seu e-mail e sua senha.');
+      return false;
+    }
+    try {
+      await signInWithEmailAndPassword(auth, cleanEmail, password);
+      return true;
+    } catch (err) {
+      setAuthError(mapFirebaseAuthError(err));
+      return false;
+    }
+  }, []);
+
+  const registerWithEmail = useCallback(
+    async (name: string, email: string, password: string): Promise<boolean> => {
+      setAuthError(null);
+      const cleanEmail = email.trim();
+      const cleanName = name.trim().slice(0, 60);
+      if (!cleanEmail || password.length < 6) {
+        setAuthError('Informe um e-mail válido e uma senha com pelo menos 6 caracteres.');
+        return false;
+      }
+      try {
+        const cred = await createUserWithEmailAndPassword(auth, cleanEmail, password);
+        if (cleanName) {
+          await updateProfile(cred.user, { displayName: cleanName });
+        }
+        try {
+          await sendEmailVerification(cred.user);
+        } catch {
+          // Verification resend button remains available on verification screen
+        }
+        setUser(cred.user);
+        setIsEmailVerified(Boolean(cred.user.emailVerified));
+        return true;
+      } catch (err) {
+        setAuthError(mapFirebaseAuthError(err));
+        return false;
+      }
+    },
+    []
+  );
+
+  const sendPasswordReset = useCallback(async (email: string): Promise<boolean> => {
+    setAuthError(null);
+    const cleanEmail = email.trim();
+    if (!cleanEmail) {
+      setAuthError('Digite seu e-mail para receber o link de redefinição de senha.');
+      return false;
+    }
+    try {
+      await sendPasswordResetEmail(auth, cleanEmail);
+      return true;
+    } catch (err) {
+      setAuthError(mapFirebaseAuthError(err));
+      return false;
+    }
+  }, []);
+
+  const resendVerificationEmail = useCallback(async (): Promise<boolean> => {
+    setAuthError(null);
+    const current = auth.currentUser;
+    if (!current) return false;
+    try {
+      await sendEmailVerification(current);
+      return true;
+    } catch (err) {
+      setAuthError(mapFirebaseAuthError(err));
+      return false;
+    }
+  }, []);
+
+  const refreshEmailVerification = useCallback(async (): Promise<boolean> => {
+    setAuthError(null);
+    const current = auth.currentUser;
+    if (!current) return false;
+    try {
+      await current.reload();
+      if (current.emailVerified) {
+        await current.getIdToken(true);
+        setUser(current);
+        setIsEmailVerified(true);
+        return true;
+      }
+      setAuthError('E-mail ainda não confirmado. Clique no link enviado para sua caixa de entrada.');
+      return false;
+    } catch (err) {
+      setAuthError(mapFirebaseAuthError(err));
+      return false;
     }
   }, []);
 
   const logout = useCallback(async () => {
     setAuthError(null);
+    setIsEmailVerified(false);
+    setData(EMPTY_DATASET);
     await signOut(auth);
   }, []);
 
@@ -1109,12 +1245,19 @@ export function useExpenseStore() {
 
   return {
     user,
+    isEmailVerified,
     authReady,
     authError,
+    clearAuthError: () => setAuthError(null),
     syncing,
     data,
     totalRecordCount,
     loginWithGoogle,
+    loginWithEmail,
+    registerWithEmail,
+    sendPasswordReset,
+    resendVerificationEmail,
+    refreshEmailVerification,
     logout,
     addDailyExpense,
     deleteDailyExpense,
